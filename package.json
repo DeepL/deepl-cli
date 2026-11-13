@@ -86,7 +86,7 @@
     "diff": "^9.0.0",
     "fast-glob": "^3.3.3",
     "form-data": "^4.0.4",
-    "minimatch": "^10.2.6",
+    "minimatch": "^11.0.8",
     "ora": "^9.4.1",
     "p-limit": "^7.3.1",
     "php-parser": "3.7.0",
