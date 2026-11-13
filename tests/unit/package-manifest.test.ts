@@ -14,7 +14,7 @@ interface PackageManifest {
   name: string;
   main?: string;
   version: string;
-  publishConfig?: { access?: string };
+  publishConfig?: { access?: string; registry?: string };
   repository: { type: string; url: string };
   bugs: { url: string };
   homepage: string;
@@ -114,6 +114,17 @@ describe('package.json manifest', () => {
 
     it('should publish publicly — scoped packages default to restricted', () => {
       expect(pkg.publishConfig?.access).toBe('public');
+    });
+
+    it('should publish to the public npm registry, not wherever the @deepl scope is mapped', () => {
+      expect(pkg.publishConfig?.registry).toBe('https://registry.npmjs.org/');
+      const npmrc = fs.readFileSync(
+        path.join(__dirname, '..', '..', '.npmrc'),
+        'utf-8'
+      );
+      expect(npmrc).toMatch(
+        /^@deepl:registry=https:\/\/registry\.npmjs\.org\/$/m
+      );
     });
 
     it('should point repository metadata at the DeepL org, not the legacy DeepLcom redirect', () => {

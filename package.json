@@ -2,7 +2,8 @@
   "name": "@deepl/cli",
   "version": "2.0.0",
   "publishConfig": {
-    "access": "public"
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
   },
   "description": "Next-generation CLI for DeepL translation and writing enhancement",
   "type": "module",
@@ -99,10 +100,14 @@
     "@commitlint/cli": "^21.2.1",
     "@commitlint/config-conventional": "^21.1.0",
     "@eslint/js": "^10.0.0",
+    "@semantic-release/changelog": "7.0.0",
+    "@semantic-release/git": "11.0.1",
+    "@semantic-release/gitlab": "13.3.3",
     "@types/jest": "^30.0.0",
     "@types/node": "^26.1.2",
     "@types/ws": "^8.18.1",
     "ajv": "^8.20.0",
+    "conventional-changelog-conventionalcommits": "9.3.1",
     "eslint": "^10.8.0",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-jest": "^29.16.0",

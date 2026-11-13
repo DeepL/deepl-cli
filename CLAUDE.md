@@ -43,7 +43,7 @@ Storage (node:sqlite Cache, Config) + Static Data (src/data — language registr
 
 ### Key Project Files
 
-- **CHANGELOG.md** - Release history and version notes
+- **CHANGELOG.md** - Release history, generated on release from conventional commits
 - **docs/API.md** - Complete CLI command reference
 - **docs/MIGRATION.md** - 1.x → 2.0.0 upgrade guide; update it with any breaking change
 - **docs/SYNC.md** - Continuous-localization reference and `.deepl-sync.yaml` schema
@@ -72,26 +72,25 @@ Always write tests before implementation code. Test behavior, not implementation
 
 ## Versioning and Changelog
 
-Use **Semantic Versioning** with **Conventional Commits**:
+Releases are automatic. Every merge to `main` runs semantic-release, which reads the conventional commits since the last tag, picks the version, writes `CHANGELOG.md`, commits `chore(release): X.Y.Z`, tags it, publishes `@deepl/cli` to npm, and creates the GitLab release. The push mirror carries the tag to GitHub, where `.github/workflows/release.yml` creates the GitHub Release from that version's `CHANGELOG.md` section. Never edit the version in `package.json` or add `CHANGELOG.md` entries by hand.
 
-- `feat:` → MINOR, `fix:` → PATCH, `BREAKING CHANGE:` → MAJOR
-- `docs:, chore:, refactor:` → no bump unless behavior changes
+The commit type decides the release, so choose it for what the change does to users:
 
-### On Every Change
+- `feat:` → MINOR (listed under **Added**)
+- `fix:` → PATCH (**Fixed**); `perf:` → PATCH (**Changed**)
+- `!` after the type, or a `BREAKING CHANGE:` footer → MAJOR
+- `docs:`, `ci:`, `build:`, `chore:`, `refactor:`, `test:`, `style:` → no release and no changelog entry
 
-1. Add entries under **Unreleased** in `CHANGELOG.md` using **only** the standard [Keep a Changelog](https://keepachangelog.com) categories: **Added**, **Changed**, **Deprecated**, **Removed**, **Fixed**, **Security**. Do not invent custom categories (e.g., "Improved").
-2. Determine MAJOR/MINOR/PATCH from change scope
+The commit subject becomes the changelog line, so write it for users. Put anything a user must act on in the commit body and in `docs/MIGRATION.md`.
 
-### When Cutting a Release
+### Before merging a releasing change
 
-1. Refresh the bundled language lists: `npm run generate:languages` (needs `DEEPL_API_KEY` and a current build). Commit if changed — `npm run check:languages` reports which list drifted without writing. Both come from `GET /v3/languages`: the translation snapshot (`resource=translate_text`) and the Write target list (`resource=write`). Neither list is a hard gate: a well-formed code absent from either defers to the API with a warning, so a language DeepL adds is reachable before a regenerate. What does go stale is `deepl languages` offline, the derived core/regional/extended tiers, and the "Bundled options:" list `write`/`correct` print in their errors. Rebuild after regenerating, since the generator reads the derivation out of `dist/`
-2. Move Unreleased items to `## [X.Y.Z] - YYYY-MM-DD`
-3. For a MAJOR: update the supported-versions table in `SECURITY.md`, and confirm `docs/MIGRATION.md` covers every **Changed**, **Removed** and action-requiring **Security** entry in the section just dated
-4. Set the version with `npm version X.Y.Z --no-git-tag-version` (updates `package.json` and the lockfile together; the release workflow refuses to publish if the tag and `package.json` disagree)
-5. Review the tarball: `npm pack --dry-run` — confirm the file list, the version, and that nothing private is in it
-6. Create annotated tag: `git tag -a vX.Y.Z -m "Release vX.Y.Z: <summary>"`
-7. Push to `github` only — `origin` (internal GitLab) autosyncs from it: `git push github main && git push github vX.Y.Z`. Pushing the tag triggers `.github/workflows/release.yml`, which records the GitHub Release and nothing more
-8. **Publish to npm separately.** `release.yml` deliberately carries no `npm publish` step or `NPM_TOKEN` — its header says publishing happens from GitLab — so the tag alone does not make the package installable. Run that publish job, then verify from a clean machine: `npm view @deepl/cli version` and `npx @deepl/cli@X.Y.Z --version`
+Everything that used to happen at release time now has to land with the change itself, because the merge ships it:
+
+1. Refresh the bundled language lists when they drift: `npm run check:languages` reports which list is stale, `npm run generate:languages` rewrites them (needs `DEEPL_API_KEY` and a current build; rebuild after regenerating, since the generator reads the derivation out of `dist/`). Both come from `GET /v3/languages`: the translation snapshot (`resource=translate_text`) and the Write target list (`resource=write`). Neither list is a hard gate: a well-formed code absent from either defers to the API with a warning. What goes stale is `deepl languages` offline, the derived core/regional/extended tiers, and the "Bundled options:" list `write`/`correct` print in their errors
+2. For a breaking change: cover it in `docs/MIGRATION.md`, and update the supported-versions table in `SECURITY.md` if it starts a new major
+3. Review the tarball when the published surface changes: `npm pack --dry-run`. CI also packs, installs and imports the artifact
+4. After the release, verify from a clean machine: `npm view @deepl/cli version` and `npx @deepl/cli@X.Y.Z --version`
 
 ## Code Style
 
@@ -210,7 +209,7 @@ PR descriptions should include:
 - [ ] Unit, integration, and E2E tests written for new features
 - [ ] HTTP mocking with nock for API interactions
 - [ ] Test isolation using `DEEPL_CONFIG_DIR`
-- [ ] CHANGELOG.md updated under Unreleased
+- [ ] Commit type matches the release it should cut (`feat`/`fix`/`!`); CHANGELOG.md is generated, never edited
 - [ ] README.md updated if user-facing feature
 - [ ] API.md updated if command/flag added
 - [ ] Example script added to `examples/` for new features

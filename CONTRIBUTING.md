@@ -215,7 +215,7 @@ Contributions must be licensed under the same license as the project:
 - [ ] TypeScript compiles (`npm run type-check`)
 - [ ] New code includes unit, integration, and e2e tests
 - [ ] Commit messages follow conventional commits format
-- [ ] `CHANGELOG.md` updated under **Unreleased** section
+- [ ] Commit type matches the release it should cut (`feat` minor, `fix` patch, `!` major); `CHANGELOG.md` is generated on release, so do not edit it
 - [ ] `README.md` updated if user-facing feature changed
 - [ ] `docs/API.md` updated if command/flag added or changed
 - [ ] `docs/MIGRATION.md` updated if the change is breaking or requires action from an existing user

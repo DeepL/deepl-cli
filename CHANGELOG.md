@@ -1,13 +1,6 @@
 # Changelog
 
-All notable changes to this project will be documented in this file.
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
-## [Unreleased]
-
-## [2.0.0] - 2026-08-10
+## 2.0.0 in detail
 
 **Breaking:** the package is published as **`@deepl/cli`** and requires **Node.js 24.15.0 or later**. Several exit codes moved, and under `--format json` a failing command now writes its error envelope to stdout. Every breaking change is covered with before/after examples in **[docs/MIGRATION.md](docs/MIGRATION.md)** — read it before upgrading, starting with [Exit codes that moved](docs/MIGRATION.md#exit-codes-that-moved).
 
