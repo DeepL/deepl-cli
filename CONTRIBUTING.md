@@ -38,7 +38,7 @@ deepl --version
 
 ### Enable the formatting hook
 
-CI runs `npm run format:check`, and `.git/hooks` is not version-controlled, so
+CI runs `npm run format`, and `.git/hooks` is not version-controlled, so
 enable the format-on-commit hook once per clone. It formats only the staged
 `src/` and `tests/` TypeScript and re-stages it, so formatting is applied rather
 than something you have to remember:
@@ -146,8 +146,8 @@ tests/
 npm run lint          # Check for issues
 npm run lint:fix      # Fix lint issues automatically
 npm run type-check    # TypeScript compilation check
-npm run format        # Format code with Prettier
-npm run format:check  # Check code formatting
+npm run format        # Check code formatting
+npm run format:fix    # Format code with Prettier
 npm run examples      # Run all example scripts
 npm run examples:fast # Run examples (skip slow ones)
 ```
@@ -196,7 +196,7 @@ Contributions must be licensed under the same license as the project:
 2. **Write tests first**, then implement the feature (TDD).
 3. **Run the full check suite** before pushing:
    ```bash
-   npm run format:check && npm run lint && npm run type-check && npm run check-deps && npm run build && npm run test:coverage
+   npm run format && npm run lint && npm run type-check && npm run check-deps && npm run build && npm run test:coverage
    ```
    These are the same six gates CI runs, in the same order.
    `test:coverage` runs the same suite as `npm test` and additionally enforces

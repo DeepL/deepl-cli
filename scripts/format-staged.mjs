@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Formats staged TypeScript files with Prettier and re-stages them, so
- * formatting is applied rather than asked of the author and `format:check`
+ * formatting is applied rather than asked of the author and `npm run format`
  * cannot fail in CI for a commit made through this hook.
  *
  * Prettier is run twice. It preserves whether an object literal was written
@@ -9,7 +9,7 @@
  * single-line object at the end of a chain formats to "chain broken, object
  * expanded" on the first pass, then to "chain collapsed, object hugged" on the
  * second, which is the fixed point. One pass would leave content a later
- * `format:check` rejects.
+ * `npm run format` rejects.
  */
 
 import { execFileSync } from 'node:child_process';
@@ -42,7 +42,7 @@ const safe = staged.filter((file) => !unstaged.has(file));
 
 if (partial.length > 0) {
   console.warn(
-    `prettier: skipping ${partial.length} partially staged file(s); run "npm run format" before committing:\n` +
+    `prettier: skipping ${partial.length} partially staged file(s); run "npm run format:fix" before committing:\n` +
       partial.map((file) => `  ${file}`).join('\n')
   );
 }
