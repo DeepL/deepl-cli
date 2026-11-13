@@ -1,0 +1,39 @@
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  extends: [
+    "config:recommended",
+    ":pinOnlyDevDependencies",
+    "helpers:pinGitHubActionDigests",
+  ],
+  timezone: "Europe/Berlin",
+  semanticCommits: "enabled",
+  labels: ["renovatebot"],
+  minimumReleaseAge: "3 days",
+  internalChecksFilter: "strict",
+  // GitLab gives Renovate no vulnerability data, so OSV is the only source of security updates.
+  osvVulnerabilityAlerts: true,
+  lockFileMaintenance: {
+    enabled: true,
+    schedule: ["before 1am on monday"],
+  },
+  packageRules: [
+    {
+      matchPackageNames: ["conventional-changelog-conventionalcommits"],
+      allowedVersions: "<10",
+    },
+    {
+      description: "One MR for the dev tooling, none of which cuts a release",
+      matchDepTypes: ["devDependencies"],
+      matchUpdateTypes: ["minor", "patch", "pin"],
+      groupName: "dev dependencies",
+    },
+    {
+      description: "Automerge minor and patch updates once the pipeline passes",
+      matchUpdateTypes: ["minor", "patch"],
+      minimumReleaseAgeBehaviour: "timestamp-optional",
+      addLabels: ["automerge"],
+      automerge: true,
+      autoApprove: true,
+    },
+  ],
+}
