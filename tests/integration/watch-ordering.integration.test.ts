@@ -28,6 +28,16 @@ const DEBOUNCE_MS = 20;
 const sleep = (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+async function waitFor(condition: () => boolean): Promise<void> {
+  const deadline = Date.now() + 10000;
+  while (!condition()) {
+    if (Date.now() > deadline) {
+      throw new Error('waitFor: condition not met within 10s');
+    }
+    await sleep(10);
+  }
+}
+
 describe('Watch write ordering integration', () => {
   let tmpDir: string;
   let outDir: string;
@@ -35,13 +45,17 @@ describe('Watch write ordering integration', () => {
   let translationService: jest.Mocked<TranslationService>;
   let requestedTexts: string[];
 
-  /** delays[n] is the delay applied to the nth translate call. */
-  function stubDelays(delays: number[]): void {
+  /**
+   * delays[n] holds back the nth translate call: a number sleeps that many ms,
+   * a promise holds the call until the test resolves it.
+   */
+  function stubDelays(delays: Array<number | Promise<void>>): void {
     let call = 0;
     translationService.translate.mockImplementation(async (text: string) => {
       const n = call++;
       requestedTexts.push(text);
-      await sleep(delays[Math.min(n, delays.length - 1)]!);
+      const delay = delays[Math.min(n, delays.length - 1)]!;
+      await (typeof delay === 'number' ? sleep(delay) : delay);
       return {
         text: `R${n}|${text}`,
         detectedSourceLang: 'en',
@@ -63,6 +77,19 @@ describe('Watch write ordering integration', () => {
     );
   });
 
+  /** Start watching and wait for chokidar's initial scan to finish. */
+  async function startWatching(): Promise<void> {
+    let ready = false;
+    watchService.watch(tmpDir, {
+      targetLangs: ['de'],
+      outputDir: outDir,
+      onReady: () => {
+        ready = true;
+      },
+    });
+    await waitFor(() => ready);
+  }
+
   afterEach(async () => {
     await watchService.stop();
     fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -73,18 +100,21 @@ describe('Watch write ordering integration', () => {
     const output = path.join(outDir, 'doc.de.md');
     fs.writeFileSync(source, 'BASE\n');
 
-    watchService.watch(tmpDir, { targetLangs: ['de'], outputDir: outDir });
-    stubDelays([600, 30]);
+    await startWatching();
+    let releaseFirst!: () => void;
+    stubDelays([new Promise<void>((resolve) => (releaseFirst = resolve)), 30]);
 
     fs.writeFileSync(source, 'VERSION-A\n');
     watchService.handleFileChange(source);
-    await sleep(DEBOUNCE_MS * 3);
+    await waitFor(() => requestedTexts.length === 1);
 
     fs.writeFileSync(source, 'VERSION-B\n');
     watchService.handleFileChange(source);
-    await sleep(DEBOUNCE_MS * 3);
+    await sleep(200);
+    releaseFirst();
 
-    await sleep(900);
+    await waitFor(() => watchService.getStats().translationsCount === 2);
+    await sleep(DEBOUNCE_MS * 5);
 
     expect(requestedTexts).toEqual(['VERSION-A\n', 'VERSION-B\n']);
     expect(fs.readFileSync(output, 'utf-8')).toBe('R1|VERSION-B\n');
@@ -95,20 +125,26 @@ describe('Watch write ordering integration', () => {
     const output = path.join(outDir, 'doc.de.md');
     fs.writeFileSync(source, 'BASE\n');
 
-    watchService.watch(tmpDir, { targetLangs: ['de'], outputDir: outDir });
-    stubDelays([600, 30]);
+    await startWatching();
+    let releaseFirst!: () => void;
+    stubDelays([new Promise<void>((resolve) => (releaseFirst = resolve)), 30]);
 
     fs.writeFileSync(source, 'EDIT-0\n');
     watchService.handleFileChange(source);
-    await sleep(DEBOUNCE_MS * 3);
+    await waitFor(() => requestedTexts.length === 1);
 
     for (let i = 1; i <= 5; i++) {
       fs.writeFileSync(source, `EDIT-${i}\n`);
       watchService.handleFileChange(source);
       await sleep(DEBOUNCE_MS * 3);
     }
+    // Late chokidar events for the storm must land while the first
+    // translation is still held, or they would start a third one.
+    await sleep(200);
+    releaseFirst();
 
-    await sleep(900);
+    await waitFor(() => watchService.getStats().translationsCount === 2);
+    await sleep(DEBOUNCE_MS * 5);
 
     expect(requestedTexts).toEqual(['EDIT-0\n', 'EDIT-5\n']);
     expect(fs.readFileSync(output, 'utf-8')).toBe('R1|EDIT-5\n');
@@ -121,7 +157,7 @@ describe('Watch write ordering integration', () => {
     fs.writeFileSync(fileA, 'AAA\n');
     fs.writeFileSync(fileB, 'BBB\n');
 
-    watchService.watch(tmpDir, { targetLangs: ['de'], outputDir: outDir });
+    await startWatching();
     stubDelays([400, 400]);
 
     const started = Date.now();
