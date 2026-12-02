@@ -1,5 +1,102 @@
 # Changelog
 
+## [2.0.0](https://github.com/DeepL/deepl-cli/compare/v1.2.0...v2.0.0) (2026-12-02)
+
+### ⚠ BREAKING CHANGES
+
+* **sync:** `tms.api_key` and `tms.token` in `.deepl-sync.yaml` exit 7.
+Set `TMS_API_KEY` / `TMS_TOKEN` instead, and rotate any credential that was
+ever committed.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+* **auth:** `deepl auth set-key <KEY>` exits 6. Use `deepl auth set-key
+--from-stdin < keyfile`, pipe the key in, or run `deepl init`.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+* deepl sync init --source-lang/--target-langs (deprecated 1.x aliases) are removed at the 2.0 cut; use --source-locale/--target-locales. Non-idempotent POSTs are no longer retried on 5xx or client-side timeout.
+* **package:** the install string is now `npm install -g @deepl/cli`.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+Co-authored-by: Claude <noreply@anthropic.com>
+* **cache:** Node.js >= 24.0.0 is now required. Node 18/20 lack
+node:sqlite entirely; Node 22 emits an ExperimentalWarning and bundles
+an older SQLite (3.50.4).
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+Co-authored-by: Claude <noreply@anthropic.com>
+
+### Added
+
+* **cache:** migrate from better-sqlite3 to node:sqlite; require Node 24 ([#96](https://github.com/DeepL/deepl-cli/issues/96)) ([f23df0b](https://github.com/DeepL/deepl-cli/commit/f23df0bb8e0f52f5d0d6625aecd96a70f211d859))
+* **cli:** add correct command for spelling/grammar-only correction ([3559742](https://github.com/DeepL/deepl-cli/commit/3559742c6923c11598bcc6ab710d88694db61101))
+* **cli:** add t and w aliases for translate and write ([#110](https://github.com/DeepL/deepl-cli/issues/110)) ([a70aee5](https://github.com/DeepL/deepl-cli/commit/a70aee5937d387efe7c0bd5490df91efef72589e))
+* **package:** rename to @deepl/cli and fix stale DeepLcom metadata ([#97](https://github.com/DeepL/deepl-cli/issues/97)) ([6100edc](https://github.com/DeepL/deepl-cli/commit/6100edce400bac398c5f2e4bbe9f53aed14deb8c))
+
+### Changed
+
+* **batch:** bound plain-text batching memory to one API batch ([94d28ba](https://github.com/DeepL/deepl-cli/commit/94d28baa1c895b1b2a39484e80b966144dc0d9bb))
+* **formats:** index YAML string slots in one walk for reconstruct ([d55496e](https://github.com/DeepL/deepl-cli/commit/d55496e7f35f733b75ad7d262af8e89124634c29))
+* **startup:** load format parsers lazily for sync init --file-format choices ([590725e](https://github.com/DeepL/deepl-cli/commit/590725e11ccc9226d9e60d8867cfed7c93bc50b0))
+* **startup:** load sync-bucket-walker lazily in sync audit ([0683718](https://github.com/DeepL/deepl-cli/commit/0683718fd5c63ae72490bea367a9d4025095844e))
+* **startup:** move API URL constants into a dependency-free endpoints module ([4689a51](https://github.com/DeepL/deepl-cli/commit/4689a51c890ad8eff3da6f97cc63e0f28fd06bd7))
+
+### Fixed
+
+* **admin:** correct the remediation suggestion for admin entitlement failures ([20b9958](https://github.com/DeepL/deepl-cli/commit/20b99582a24ecec6733f6aeb4f1d81cf6019377d))
+* **atomic-write:** preserve the target file's mode across the rename ([d33f006](https://github.com/DeepL/deepl-cli/commit/d33f0061cc1a393588ba8de6b5b3d2fa2e7ad50e))
+* **auth:** stop accepting the API key as a command-line argument ([1f853a1](https://github.com/DeepL/deepl-cli/commit/1f853a1e06f75d5b494b4ffcf5176dfd7a1249d6))
+* **batch:** group plain-text batches by form-encoded size, not raw bytes ([63759f3](https://github.com/DeepL/deepl-cli/commit/63759f3d0804b984c024c98b140f6f263b5af23d))
+* **batch:** guard default output paths against traversal and stop following symlinks ([8a40fc8](https://github.com/DeepL/deepl-cli/commit/8a40fc8c16113c43a02bbbdf403c4a2c039ed8ce))
+* **build:** add clean step so renames cannot leak stale files to npm ([#93](https://github.com/DeepL/deepl-cli/issues/93)) ([c4a64be](https://github.com/DeepL/deepl-cli/commit/c4a64bed5ef3ed1a85c1578638f95b7d61744b2a))
+* **cache:** enforce the size cap from the DB and keep healthy DBs on non-corruption errors ([#107](https://github.com/DeepL/deepl-cli/issues/107)) ([2398c76](https://github.com/DeepL/deepl-cli/commit/2398c76f31bb4c97864f54faed1c24b46a8e7230))
+* **cache:** stop quarantining a healthy database when the native module fails to load ([#95](https://github.com/DeepL/deepl-cli/issues/95)) ([5c6b770](https://github.com/DeepL/deepl-cli/commit/5c6b770b073cbba2f53c593e2d271705d5225fe8))
+* **cli:** exit 6 on subcommand parse errors to match documented exit codes ([ac64043](https://github.com/DeepL/deepl-cli/commit/ac640437c245920ac5b061c0dd5771541fe07bbc))
+* **cli:** expose httpOptions to init and auth through shared deps ([8da90d0](https://github.com/DeepL/deepl-cli/commit/8da90d0ce522d1048ca45fe252b9c993df64a398))
+* **cli:** fail fast with a clear error on unsupported Node.js versions ([459070c](https://github.com/DeepL/deepl-cli/commit/459070c0a822481243bd5f1abd11fafadde3cd8a))
+* **cli:** prefix the non-TTY table fallback notice with the documented WARN marker ([176d894](https://github.com/DeepL/deepl-cli/commit/176d894a594b890ade805bf9a2db3b95a9f9d023))
+* **cli:** route primary reports of sync status/validate/audit/init and auth show to stdout ([8e33cf1](https://github.com/DeepL/deepl-cli/commit/8e33cf13c01810ea30814a37f2fae45816b31899))
+* **cli:** thread HTTP client options into init and auth key validation ([c54a52d](https://github.com/DeepL/deepl-cli/commit/c54a52d8f24f3481dcd0e991e1120283a91d2dce))
+* **config:** block prototype-pollution paths in ConfigService.set ([b67c3bb](https://github.com/DeepL/deepl-cli/commit/b67c3bb434ab4b35f337c6b3014cf3a3f8e3f34d))
+* **config:** harden delete() and read paths against prototype pollution ([1f7079a](https://github.com/DeepL/deepl-cli/commit/1f7079abc328765e4f9e7109d57aac3f75e44e71))
+* **config:** ignore an empty legacy ~/.deepl-cli/ when resolving paths ([cceb31a](https://github.com/DeepL/deepl-cli/commit/cceb31a90954eb26b8ca51e1b1c2ec8b970e2486))
+* **deps:** bump brace-expansion to 5.0.8 to clear DoS advisories ([#89](https://github.com/DeepL/deepl-cli/issues/89)) ([a8b5692](https://github.com/DeepL/deepl-cli/commit/a8b56925e2caf3b018ad22bc5fcea7edfed850db))
+* **deps:** clear production npm audit advisories via lockfile bumps ([#77](https://github.com/DeepL/deepl-cli/issues/77)) ([367712f](https://github.com/DeepL/deepl-cli/commit/367712f6c5b11735a603708e14b91f4d37b29181)), closes [#75](https://github.com/DeepL/deepl-cli/issues/75) [#76](https://github.com/DeepL/deepl-cli/issues/76)
+* **deps:** update minimatch to v11 and brace-expansion to 5.1.2 [security] ([2784d8b](https://github.com/DeepL/deepl-cli/commit/2784d8b7f8430fe8a7295ec1391557582d3b0835))
+* **formats:** escape TOML U+2028/U+2029 and .properties leading spaces; add property suite ([#113](https://github.com/DeepL/deepl-cli/issues/113)) ([4e6c166](https://github.com/DeepL/deepl-cli/commit/4e6c166ea36f063945e0b953860cbc176e3f5af3))
+* **formats:** keep YAML aliases to collections as references during round-trip ([dbb5c47](https://github.com/DeepL/deepl-cli/commit/dbb5c47e706b6ed3e35c6f16ca89cfb6fff4c694))
+* **glossary:** match the documented create output (stdout, uppercase codes, ISO date) ([3b73268](https://github.com/DeepL/deepl-cli/commit/3b73268c58060967d0f5af6cdd5199920c23bca0))
+* **glossary:** sanitize server-supplied glossary names in terminal output ([effeab3](https://github.com/DeepL/deepl-cli/commit/effeab36e4e179ce15964cad284e6dad9ccf9ace))
+* **glossary:** stop warning about unrelated empty-dictionary glossaries during name resolution ([2e1f57b](https://github.com/DeepL/deepl-cli/commit/2e1f57b250715ab3ed4f2b0b4b2ef930a0df6539))
+* **hooks:** make the pre-commit hook actually validate translations ([6fa2e90](https://github.com/DeepL/deepl-cli/commit/6fa2e901d419a23c46e5e8221b42b00f9216a694))
+* **icu:** honour single-quote escaping when counting branch braces ([afaed0f](https://github.com/DeepL/deepl-cli/commit/afaed0fa8227edc0e9a7c3c1fcf7bd35efdfc18b))
+* **icu:** parse plural/selectordinal offset:N and preserve it verbatim ([dfc8fd6](https://github.com/DeepL/deepl-cli/commit/dfc8fd6bc20344642f0687f50073756b59e8470d))
+* **init:** mask the API key prompt in the setup wizard ([25a8bc8](https://github.com/DeepL/deepl-cli/commit/25a8bc8275e1b63ae049443748f4b47a1cff7fee))
+* land the beads-issue fix batch (sync, formats, api, watch) ([#104](https://github.com/DeepL/deepl-cli/issues/104)) ([f827117](https://github.com/DeepL/deepl-cli/commit/f827117d3d23285b02ab2b4223a20bec62c555c3))
+* land the v2.0.0 release-blocker batch (cache, formats, sync CLI, api/voice, hooks/glossary, docs) ([59c4e4a](https://github.com/DeepL/deepl-cli/commit/59c4e4a45c050e5710abdd241c0aca61840aa687))
+* **logger:** redact credentials recursively through objects, arrays and Errors ([a24c06a](https://github.com/DeepL/deepl-cli/commit/a24c06a0f7bad3ae753ae8bae56b9943f50c3c13))
+* resolve pre-publish blockers, including a broken write command ([#111](https://github.com/DeepL/deepl-cli/issues/111)) ([081790e](https://github.com/DeepL/deepl-cli/commit/081790e61f1923dc6361ddce12a649581c39fe9c))
+* **sync:** enforce target-path containment before any target file I/O ([f592cae](https://github.com/DeepL/deepl-cli/commit/f592cae86ed9cb6c5fa96fca2a02763ede6a26b0))
+* **sync:** escape all regex metacharacters in scanned template patterns ([d52e75d](https://github.com/DeepL/deepl-cli/commit/d52e75d47244e2b43a9d8569c4a44f639f7ce532))
+* **sync:** let auto-commit recognise its own translation output ([#112](https://github.com/DeepL/deepl-cli/issues/112)) ([1436de9](https://github.com/DeepL/deepl-cli/commit/1436de9a1c41017edbb5744b4b527f3693a9975a))
+* **sync:** print the resolve parse-error warning once ([2228e68](https://github.com/DeepL/deepl-cli/commit/2228e68e113833335191f9265e8b56c8e8fb3633))
+* **sync:** read TMS credentials only from the environment ([664d6b3](https://github.com/DeepL/deepl-cli/commit/664d6b36d9e8a635781d9fbaa26c289bb6c80849))
+* **sync:** report accurate key counts in --frozen drift message ([8c74db4](https://github.com/DeepL/deepl-cli/commit/8c74db4ef3416b188563244a8c5d4d68db1be006))
+* **sync:** restore structural ICU checks alongside ICU-aware placeholder extraction ([cb4fb0f](https://github.com/DeepL/deepl-cli/commit/cb4fb0fa0e78415367d40b2d8fcedcc24cc4215b))
+* **sync:** stop config discovery at the repository boundary ([6cd596c](https://github.com/DeepL/deepl-cli/commit/6cd596cc4e343776629dd27a9bb9b7a51a33c542))
+* **sync:** sweep only .deepl.bak backups and never resurrect missing files ([0136a09](https://github.com/DeepL/deepl-cli/commit/0136a09625c64996a072d5ae82d4d4b912f5c94b))
+* **sync:** treat ICU branch braces as structure in placeholder check ([ac5c55a](https://github.com/DeepL/deepl-cli/commit/ac5c55a63ff3cf1885a690fa8e8b88653a29b9fb))
+* **sync:** whitelist locale codes and forbid .git/.github target patterns ([2ef5cdb](https://github.com/DeepL/deepl-cli/commit/2ef5cdbb98d32b82160b8850113103b211d4292c))
+* **translate:** emit the documented cached field in --format json output ([ce4ae90](https://github.com/DeepL/deepl-cli/commit/ce4ae90cac1d7aeeb729d072de4a3070ef1691e3))
+* **usage:** report duration-billed products correctly and render h/m/s durations ([262fd16](https://github.com/DeepL/deepl-cli/commit/262fd166f88a9487bd0a473a5969aab0bb531b53))
+* **watch:** track filesWatched via chokidar ready/add/unlink events ([5fa8a55](https://github.com/DeepL/deepl-cli/commit/5fa8a55defcb8b7d990465b3bda587dcdebb24ea))
+* **write:** point the unsupported-style error at the published docs URL ([365d32e](https://github.com/DeepL/deepl-cli/commit/365d32e397ff9e7a027cc00e9d8c29643d772cab))
+
 ## 2.0.0 in detail
 
 **Breaking:** the package is published as **`@deepl/cli`** and requires **Node.js 24.15.0 or later**. Several exit codes moved, and under `--format json` a failing command now writes its error envelope to stdout. Every breaking change is covered with before/after examples in **[docs/MIGRATION.md](docs/MIGRATION.md)** — read it before upgrading, starting with [Exit codes that moved](docs/MIGRATION.md#exit-codes-that-moved).
