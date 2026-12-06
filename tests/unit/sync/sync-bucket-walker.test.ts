@@ -106,6 +106,80 @@ describe('walkBuckets', () => {
     expect(result[0]!.skippedEntries.map((e) => e.key)).toEqual(['b']);
   });
 
+  describe('exclude_keys', () => {
+    const source = JSON.stringify({
+      brand: { name: 'Acme' },
+      greeting: 'Hello',
+    });
+
+    it('moves excluded keys into skippedEntries with reason excluded_key', async () => {
+      mockFg.mockResolvedValue(['/test/locales/en.json'] as never);
+      mockReadFile.mockResolvedValue(source);
+      const config = makeConfig({
+        buckets: {
+          json: { include: ['locales/en.json'], exclude_keys: ['brand.*'] },
+        },
+      });
+
+      const [walked] = await collect(walkBuckets(config, makeRegistry()));
+
+      expect(walked!.entries.map((e) => e.key)).toEqual(['greeting']);
+      expect(walked!.skippedEntries).toEqual([
+        {
+          key: 'brand.name',
+          value: 'Acme',
+          metadata: { skipped: { reason: 'excluded_key' } },
+        },
+      ]);
+    });
+
+    it('applies the exclusions to entries served from the file cache', async () => {
+      mockFg.mockResolvedValue(['/test/locales/en.json'] as never);
+      const config = makeConfig({
+        buckets: {
+          json: { include: ['locales/en.json'], exclude_keys: ['brand.*'] },
+        },
+      });
+      const fileCache = new Map([
+        [
+          '/test/locales/en.json',
+          {
+            content: source,
+            entries: new JsonFormatParser().extract(source),
+          },
+        ],
+      ]);
+
+      const [walked] = await collect(
+        walkBuckets(config, makeRegistry(), { fileCache })
+      );
+
+      expect(walked!.entries.map((e) => e.key)).toEqual(['greeting']);
+      expect(walked!.skippedEntries.map((e) => e.key)).toEqual(['brand.name']);
+      expect(mockReadFile).not.toHaveBeenCalled();
+    });
+
+    it('yields a parser that also excludes the keys on a target read', async () => {
+      mockFg.mockResolvedValue(['/test/locales/en.json'] as never);
+      mockReadFile.mockResolvedValue(source);
+      const config = makeConfig({
+        buckets: {
+          json: { include: ['locales/en.json'], exclude_keys: ['brand.*'] },
+        },
+      });
+
+      const [walked] = await collect(walkBuckets(config, makeRegistry()));
+      const target = JSON.stringify({
+        brand: { name: 'Acme' },
+        greeting: 'Hallo',
+      });
+
+      expect([...extractExistingTranslations(walked!.parser, target)]).toEqual([
+        ['greeting', 'Hallo'],
+      ]);
+    });
+  });
+
   it('calls fast-glob with followSymbolicLinks:false (symlink-exfil defense)', async () => {
     mockFg.mockResolvedValue([] as never);
     await collect(walkBuckets(makeConfig(), makeRegistry()));

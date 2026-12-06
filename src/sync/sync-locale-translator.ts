@@ -1,6 +1,10 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import type { FormatParser, TranslatedEntry } from '../formats/index.js';
+import type {
+  ExtractedEntry,
+  FormatParser,
+  TranslatedEntry,
+} from '../formats/index.js';
 import type { TranslationService } from '../services/translation.js';
 import type { TranslationOptions } from '../types/api.js';
 import type { TranslationResult } from '../api/translation-client.js';
@@ -29,6 +33,7 @@ import {
   withoutPluralForms,
 } from './sync-utils.js';
 import { extractExistingTranslations } from './sync-bucket-walker.js';
+import { verbatimEntries } from './sync-key-exclusions.js';
 import { readTargetFile, unusableTargetMessage } from './sync-target-read.js';
 import { primaryPluralItem } from '../formats/util/plurals.js';
 import { BACKUP_SUFFIX } from './sync-bak-cleanup.js';
@@ -59,6 +64,8 @@ export interface LocaleTranslatorContext {
   localeTmIds: Map<string, string>;
   bucketConfig: SyncBucketConfig;
   isMultiLocale: boolean;
+  /** The file's skipped source entries; some are written with their source value. */
+  skippedEntries?: readonly ExtractedEntry[];
 }
 
 interface ScreenedTranslations {
@@ -290,6 +297,7 @@ export class LocaleTranslator {
       localeTmIds,
       bucketConfig,
       isMultiLocale,
+      skippedEntries,
     } = ctx;
     const config = this.config;
     const resolvedGlossaryId = this.resolvedGlossaryId;
@@ -1082,9 +1090,13 @@ export class LocaleTranslator {
       );
     }
 
+    const writeEntries = [
+      ...allTranslatedEntries,
+      ...verbatimEntries(skippedEntries),
+    ];
     const reconstructed = isMultiLocale
-      ? parser.reconstruct(templateContent, allTranslatedEntries, locale)
-      : parser.reconstruct(templateContent, allTranslatedEntries);
+      ? parser.reconstruct(templateContent, writeEntries, locale)
+      : parser.reconstruct(templateContent, writeEntries);
     await fs.promises.mkdir(path.dirname(targetAbsPath), { recursive: true });
     await atomicWriteFile(targetAbsPath, reconstructed, 'utf-8');
 

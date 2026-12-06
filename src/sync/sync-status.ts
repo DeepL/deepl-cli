@@ -6,6 +6,7 @@ import { computeDiff } from './sync-differ.js';
 import type { ResolvedSyncConfig } from './sync-config.js';
 import { LOCK_FILE_NAME } from './types.js';
 import { walkBuckets } from './sync-bucket-walker.js';
+import { countSkipReasons } from './sync-key-exclusions.js';
 import { findTargetGaps } from './sync-target-audit.js';
 import { findNeedsReview } from './sync-review-flags.js';
 import { resolveTargetPath } from './sync-utils.js';
@@ -37,11 +38,13 @@ export interface SyncStatusResult {
   sourceLocale: string;
   totalKeys: number;
   /**
-   * Keys whose parser tagged them with `metadata.skipped` — e.g., Laravel
-   * pipe-pluralization values. Not sent for translation; round-trip
-   * byte-verbatim. Included in `totalKeys`.
+   * Keys tagged with `metadata.skipped` — Laravel pipe-pluralization values,
+   * or keys matched by a bucket's `exclude_keys`. Not sent for translation.
+   * Included in `totalKeys`.
    */
   skippedKeys: number;
+  /** `skippedKeys` broken down by skip reason. */
+  skippedByReason: Record<string, number>;
   locales: LocaleStatus[];
   /**
    * Per target file and locale, the keys behind each locale's `unwritten`
@@ -72,6 +75,7 @@ export async function computeSyncStatus(
   const lockFile = await lockManager.read();
   let totalKeys = 0;
   let skippedKeys = 0;
+  const skippedByReason: Record<string, number> = {};
   const unwrittenByLocale: UnwrittenTargetKeys[] = [];
   const localeStats = new Map<
     string,
@@ -98,6 +102,9 @@ export async function computeSyncStatus(
     const { relPath, entries, skippedEntries } = walked;
     totalKeys += entries.length + skippedEntries.length;
     skippedKeys += skippedEntries.length;
+    for (const [reason, count] of countSkipReasons(skippedEntries)) {
+      skippedByReason[reason] = (skippedByReason[reason] ?? 0) + count;
+    }
 
     const fileLockEntries = getOwnMember(lockFile.entries, relPath) ?? {};
     // Scoped to the configured locales, so staleness is judged per locale. With
@@ -215,6 +222,7 @@ export async function computeSyncStatus(
     sourceLocale: config.source_locale,
     totalKeys,
     skippedKeys,
+    skippedByReason,
     locales,
     unwrittenByLocale,
   };

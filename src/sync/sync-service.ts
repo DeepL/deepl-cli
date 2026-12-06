@@ -105,6 +105,13 @@ export interface SyncStrategy {
 export interface SyncResult {
   success: boolean;
   totalKeys: number;
+  /**
+   * Source keys never sent for translation: tagged `metadata.skipped` by the
+   * parser or matched by a bucket's `exclude_keys`. Included in `totalKeys`.
+   */
+  skippedKeys: number;
+  /** `skippedKeys` broken down by skip reason. */
+  skippedByReason: Record<string, number>;
   newKeys: number;
   staleKeys: number;
   deletedKeys: number;
@@ -248,6 +255,8 @@ export class SyncService {
     }
 
     let totalKeys = 0;
+    let skippedKeys = 0;
+    const skippedByReason: Record<string, number> = {};
     let newKeys = 0;
     let staleKeys = 0;
     let deletedKeys = 0;
@@ -463,6 +472,10 @@ export class SyncService {
       });
 
       totalKeys += contribution.totalKeysDelta;
+      skippedKeys += contribution.skippedKeysDelta;
+      for (const [reason, count] of contribution.skippedByReason) {
+        skippedByReason[reason] = (skippedByReason[reason] ?? 0) + count;
+      }
       newKeys += contribution.newKeysDelta;
       staleKeys += contribution.staleKeysDelta;
       deletedKeys += contribution.deletedKeysDelta;
@@ -594,6 +607,8 @@ export class SyncService {
 
     return finalizeSyncResult({
       totalKeys,
+      skippedKeys,
+      skippedByReason,
       newKeys,
       staleKeys,
       deletedKeys,

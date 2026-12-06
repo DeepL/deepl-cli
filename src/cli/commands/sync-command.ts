@@ -22,6 +22,7 @@ import {
   DEFAULT_BAK_SWEEP_MAX_AGE_SECONDS,
 } from '../../sync/sync-bak-cleanup.js';
 import { claimGracefulShutdown } from '../../utils/signal-exit.js';
+import { describeSkipReasons } from '../../sync/sync-key-exclusions.js';
 
 export const STALE_BACKUP_AGE_MS = DEFAULT_BAK_SWEEP_MAX_AGE_SECONDS * 1000;
 
@@ -238,6 +239,8 @@ function formatCostEstimate(characters: number): string {
 export interface SyncJsonOutput {
   ok: boolean;
   totalKeys: number;
+  /** Source keys never sent for translation (parser skips and exclude_keys). */
+  skippedKeys: number;
   translated: number;
   skipped: number;
   failed: number;
@@ -289,6 +292,7 @@ function projectToPublicShape(
   return {
     ok: result.success,
     totalKeys: result.totalKeys,
+    skippedKeys: result.skippedKeys,
     translated: totalTranslated,
     skipped: totalSkipped,
     failed: totalFailed,
@@ -824,6 +828,14 @@ export class SyncCommand {
         `${result.unwrittenKeys.toLocaleString()} ${one ? 'key is' : 'keys are'} recorded as translated in the lock file ` +
           `but could not be confirmed in the target file, so a real run would translate ${one ? 'it' : 'them'} again. ` +
           'Run `deepl sync status` to see which keys, in which file, and why.'
+      );
+    }
+
+    if (result.dryRun && result.skippedKeys > 0) {
+      const one = result.skippedKeys === 1;
+      Logger.info(
+        `${result.skippedKeys.toLocaleString()} ${one ? 'key is' : 'keys are'} skipped ` +
+          `(${describeSkipReasons(result.skippedByReason)}): not sent for translation and not billed.`
       );
     }
 

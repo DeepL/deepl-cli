@@ -21,6 +21,7 @@ import {
   extractExistingTranslations,
   type WalkedBucketFile,
 } from './sync-bucket-walker.js';
+import { countSkipReasons, verbatimEntries } from './sync-key-exclusions.js';
 import { findTargetGaps, type TargetGaps } from './sync-target-audit.js';
 import {
   readTargetFile,
@@ -56,6 +57,9 @@ export interface ProcessBucketDeps {
 
 export interface BucketContribution {
   totalKeysDelta: number;
+  /** Source keys tagged `metadata.skipped`, which are never sent or billed. */
+  skippedKeysDelta: number;
+  skippedByReason: Map<string, number>;
   newKeysDelta: number;
   staleKeysDelta: number;
   deletedKeysDelta: number;
@@ -71,8 +75,9 @@ export interface BucketContribution {
   lockDirty: boolean;
 }
 
-const EMPTY: BucketContribution = {
+const EMPTY: Omit<BucketContribution, 'skippedByReason'> = {
   totalKeysDelta: 0,
+  skippedKeysDelta: 0,
   newKeysDelta: 0,
   staleKeysDelta: 0,
   deletedKeysDelta: 0,
@@ -106,10 +111,22 @@ export async function processBucket(
     localeTmIds,
     currentTotalCharsBilled,
   } = deps;
-  const { bucketConfig, parser, relPath, content, entries, isMultiLocale } =
-    walked;
+  const {
+    bucketConfig,
+    parser,
+    relPath,
+    content,
+    entries,
+    skippedEntries,
+    isMultiLocale,
+  } = walked;
 
-  const out: BucketContribution = { ...EMPTY, fileResults: [] };
+  const out: BucketContribution = {
+    ...EMPTY,
+    fileResults: [],
+    skippedByReason: countSkipReasons(skippedEntries),
+  };
+  out.skippedKeysDelta = skippedEntries.length;
 
   const fileLockEntries = getOwnMember(lockFile.entries, relPath) ?? {};
   /**
@@ -184,6 +201,52 @@ export async function processBucket(
       effectiveLocales
     );
     return gapsCache;
+  };
+
+  const verbatim = verbatimEntries(skippedEntries);
+  /**
+   * Whether a target lacks a key carried with its source value (an
+   * `exclude_keys` match), or holds a different value for it. When that is the
+   * only change, nothing else in this run would rewrite the target.
+   *
+   * Bilingual parsers are not checked: their extract reports the source side, so
+   * the comparison cannot see what the target holds.
+   */
+  const verbatimTargetsStale = async (): Promise<boolean> => {
+    if (verbatim.length === 0 || parser.extractTranslations) return false;
+    for (const locale of effectiveLocales) {
+      let targetContent = content;
+      if (!isMultiLocale) {
+        const targetRelPath = resolveTargetPath(
+          relPath,
+          config.source_locale,
+          locale,
+          bucketConfig.target_path_pattern
+        );
+        const read = await readTargetFile(
+          parser,
+          path.join(config.projectRoot, targetRelPath),
+          undefined,
+          resolveSyncLimits(config).max_file_bytes
+        );
+        if (read.state === 'absent') return true;
+        if (read.state === 'unusable') continue;
+        targetContent = read.content;
+      }
+      let held: Map<string, string>;
+      try {
+        const raw = isMultiLocale
+          ? parser.extract(targetContent, locale)
+          : parser.extract(targetContent);
+        held = new Map(raw.map((entry) => [entry.key, entry.value]));
+      } catch {
+        continue;
+      }
+      if (verbatim.some((entry) => held.get(entry.key) !== entry.value)) {
+        return true;
+      }
+    }
+    return false;
   };
 
   const unwrittenTargetKeys = async (): Promise<number> => {
@@ -326,7 +389,8 @@ export async function processBucket(
     toTranslate.length === 0 &&
     !hasDeleted &&
     !hasNewLocale &&
-    (await unwrittenTargetKeys()) === 0
+    (await unwrittenTargetKeys()) === 0 &&
+    !(await verbatimTargetsStale())
   ) {
     return out;
   }
@@ -477,6 +541,7 @@ export async function processBucket(
           localeTmIds,
           bucketConfig,
           isMultiLocale,
+          skippedEntries,
         });
 
         out.totalCharsBilledDelta += result.charactersBilled;

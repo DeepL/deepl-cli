@@ -14,6 +14,11 @@ import { resolveSyncLimits } from './types.js';
 import { assertPathWithinRoot, resolveTargetPath } from './sync-utils.js';
 import { Logger } from '../utils/logger.js';
 import { ValidationError } from '../utils/errors.js';
+import {
+  compileKeyMatcher,
+  tagExcludedEntries,
+  withKeyExclusions,
+} from './sync-key-exclusions.js';
 
 export interface WalkedBucketFile {
   bucket: string;
@@ -25,10 +30,9 @@ export interface WalkedBucketFile {
   /** Translatable entries — extract output with skipped entries removed. */
   entries: ExtractedEntry[];
   /**
-   * Entries the parser tagged with `metadata.skipped` — currently only the
-   * Laravel pipe-pluralization gate. Never enters the translation batch;
-   * round-trips byte-verbatim via reconstruct. Surfaced so `sync status` can
-   * count the skips.
+   * Entries tagged with `metadata.skipped`: by the parser (the Laravel
+   * pipe-pluralization gate) or by the bucket's `exclude_keys`. Never enters the
+   * translation batch. Surfaced so `sync status` can count the skips.
    */
   skippedEntries: ExtractedEntry[];
   isMultiLocale: boolean;
@@ -200,8 +204,16 @@ export async function* walkBuckets(
     // unconditionally, rather than only when the user overrode the default,
     // keeps the configured limit meaningful for parsers whose own default is a
     // looser stack-safety ceiling than sync's policy.
-    const parser: FormatParser =
-      registeredParser.withMaxDepth?.(limits.max_depth) ?? registeredParser;
+    //
+    // The parser handed on is also wrapped with the bucket's exclude_keys, so
+    // every target read made through it partitions the same keys out.
+    const parser: FormatParser = withKeyExclusions(
+      registeredParser.withMaxDepth?.(limits.max_depth) ?? registeredParser,
+      bucketConfig.exclude_keys
+    );
+    const excludedKeys = bucketConfig.exclude_keys?.length
+      ? compileKeyMatcher(bucketConfig.exclude_keys)
+      : undefined;
 
     const ignorePatterns = [
       ...(bucketConfig.exclude ?? []),
@@ -267,7 +279,9 @@ export async function* walkBuckets(
       let rawEntries: ExtractedEntry[];
       try {
         rawEntries = cached
-          ? cached.entries
+          ? excludedKeys
+            ? tagExcludedEntries(cached.entries, excludedKeys)
+            : cached.entries
           : isMultiLocale
             ? parser.extract(content, config.source_locale)
             : parser.extract(content);

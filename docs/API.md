@@ -1405,6 +1405,7 @@ Show translation coverage for all target locales.
   "sourceLocale": "en",
   "totalKeys": 142,
   "skippedKeys": 1,
+  "skippedByReason": { "excluded_key": 1 },
   "locales": [
     {
       "locale": "de",
@@ -1422,7 +1423,7 @@ Show translation coverage for all target locales.
 
 `unwritten`, `needsReview` and `unwrittenByLocale` are always present, even when zero or empty — see the two paragraphs at the end of this subcommand for what each counts.
 
-`skippedKeys` counts entries the parser tagged as untranslatable and excluded from the translation batch — currently only Laravel pipe-pluralization values (`|{n}`, `|[n,m]`, `|[n,*]`). Included in `totalKeys`.
+`skippedKeys` counts keys that are never sent for translation — Laravel pipe-pluralization values (`|{n}`, `|[n,m]`, `|[n,*]`) and keys matched by a bucket's `exclude_keys` (see [docs/SYNC.md](./SYNC.md#keys-that-are-never-translated)). Included in `totalKeys`. `skippedByReason` breaks it down by reason (`pipe_pluralization`, `excluded_key`).
 
 **stdout/stderr split (stable contract):** The JSON payload — the success result, or the error envelope below when the command fails — is written to **stdout**, so `deepl sync status --format json > status.json` produces a parseable file in both cases. Diagnostic/progress logs and warnings stay on **stderr**, which means stdout parses even when the CLI or the Node runtime had something to say. The same stdout/stderr split applies to `deepl sync --format json`, `deepl sync validate --format json`, and `deepl sync audit --format json`.
 
@@ -1652,7 +1653,7 @@ Both commands print the resolved destination origin on success, in text and JSON
 
 **JSON success envelope (stable within a major version):** `{ "ok": true, "pushed": <n>, "skipped": [...], "server": "<origin>" }`
 
-Each `skipped` entry carries a `reason`. `push` emits `untranslated` (the target file lists the key but holds no translation for it — pushing it would upload source text as the locale's approved translation), `needs_review` (the translation is marked as needing review, a gettext `#, fuzzy` msgstr or an XLIFF review `state`, so it is a reviewer's draft rather than an approved translation), `pipe_pluralization` (Laravel pipe-pluralization, never sent to a TMS), and `target_missing` (the target file does not exist yet, common on a first push). `push` never emits `pull`'s reasons and `pull` never emits these.
+Each `skipped` entry carries a `reason`. `push` emits `untranslated` (the target file lists the key but holds no translation for it — pushing it would upload source text as the locale's approved translation), `needs_review` (the translation is marked as needing review, a gettext `#, fuzzy` msgstr or an XLIFF review `state`, so it is a reviewer's draft rather than an approved translation), `pipe_pluralization` (Laravel pipe-pluralization, never sent to a TMS), `excluded_key` (matched by the bucket's `exclude_keys`, never sent to a TMS), and `target_missing` (the target file does not exist yet, common on a first push). `push` never emits `pull`'s reasons and `pull` never emits these.
 
 ##### `pull`
 
@@ -1732,6 +1733,7 @@ The success payload is written to **stdout** as a single JSON object. The follow
 |---|---|---|
 | `ok` | `boolean` | `true` if the sync completed without errors |
 | `totalKeys` | `number` | Total translation keys discovered across all source files |
+| `skippedKeys` | `number` | Source keys never sent for translation: Laravel pipe-pluralization values and keys matched by `exclude_keys`. Included in `totalKeys` |
 | `translated` | `number` | Keys translated during this run (summed across all locales) |
 | `skipped` | `number` | Keys skipped (already up-to-date, summed across all locales) |
 | `failed` | `number` | Keys that could not be translated (summed across all locales) |

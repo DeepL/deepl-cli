@@ -2,6 +2,8 @@ import type { SyncFileResult, SyncResult } from './sync-service.js';
 
 export interface FinalizeInputs {
   totalKeys: number;
+  skippedKeys: number;
+  skippedByReason: Record<string, number>;
   newKeys: number;
   staleKeys: number;
   deletedKeys: number;
@@ -42,6 +44,8 @@ export function finalizeSyncResult(i: FinalizeInputs): SyncResult {
   return {
     success: !i.driftDetected && !anyKeyFailed,
     totalKeys: i.totalKeys,
+    skippedKeys: i.skippedKeys,
+    skippedByReason: i.skippedByReason,
     newKeys: i.newKeys,
     staleKeys: i.staleKeys,
     deletedKeys: i.deletedKeys,

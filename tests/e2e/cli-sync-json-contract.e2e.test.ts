@@ -211,6 +211,7 @@ describe('CLI Sync --format json stdout contract', () => {
       const REQUIRED_FIELDS = [
         'ok',
         'totalKeys',
+        'skippedKeys',
         'translated',
         'skipped',
         'failed',
@@ -230,6 +231,7 @@ describe('CLI Sync --format json stdout contract', () => {
       const ALLOWED_FIELDS = new Set([
         'ok',
         'totalKeys',
+        'skippedKeys',
         'translated',
         'skipped',
         'failed',

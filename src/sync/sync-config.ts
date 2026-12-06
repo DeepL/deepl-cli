@@ -96,6 +96,7 @@ const KNOWN_TOP_LEVEL_KEYS: readonly string[] = [
 const KNOWN_BUCKET_KEYS: readonly string[] = [
   'include',
   'exclude',
+  'exclude_keys',
   'key_style',
   'target_path_pattern',
 ];
@@ -439,6 +440,23 @@ export function validateSyncConfig(raw: unknown): SyncConfig {
         if (typeof exc === 'string') {
           assertBoundedGlobExpansion(exc, `buckets.${safeName}.exclude`);
         }
+      }
+    }
+    if (b['exclude_keys'] !== undefined) {
+      if (!Array.isArray(b['exclude_keys'])) {
+        throw new ConfigError(
+          `Sync config bucket "${safeName}" exclude_keys must be a list`,
+          `Write buckets.${safeName}.exclude_keys as a list of key-path globs, e.g. ["$schema", "brand.*"].`
+        );
+      }
+      for (const pattern of b['exclude_keys']) {
+        if (typeof pattern !== 'string' || pattern === '') {
+          throw new ConfigError(
+            `Sync config bucket "${safeName}" exclude_keys must contain only non-empty strings`,
+            `Ensure every entry in buckets.${safeName}.exclude_keys is a quoted key-path glob.`
+          );
+        }
+        assertBoundedGlobExpansion(pattern, `buckets.${safeName}.exclude_keys`);
       }
     }
     if (b['target_path_pattern'] !== undefined) {

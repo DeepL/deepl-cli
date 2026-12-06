@@ -134,6 +134,31 @@ echo "   Wrote $PROJECT_DIR/handoff.xlf"
 #   deepl sync export --output "$PROJECT_DIR/handoff.xlf" --overwrite
 echo
 
+# Example 12: Keep some keys out of translation
+echo "12. Keep brand names out of translation with exclude_keys"
+cat > "$PROJECT_DIR/.deepl-sync.yaml" << 'YAML'
+version: 1
+source_locale: en
+target_locales: [de, fr, es]
+buckets:
+  json:
+    include: ["locales/en.json"]
+    exclude_keys: ["brand.*"]
+YAML
+node -e '
+  const fs = require("fs");
+  const file = process.argv[1];
+  const data = JSON.parse(fs.readFileSync(file, "utf8"));
+  data.brand = { name: "Acme", product: "Acme Cloud" };
+  fs.writeFileSync(file, JSON.stringify(data, null, 2) + "\n");
+' "$PROJECT_DIR/locales/en.json"
+echo "   Added brand.name and brand.product, excluded by \"brand.*\""
+deepl sync --dry-run
+deepl sync
+echo "   brand block in locales/de.json (copied from the source, not translated):"
+node -e 'console.log(JSON.stringify(require(process.argv[1]).brand))' "$PROJECT_DIR/locales/de.json"
+echo
+
 echo "=== Sync Features ==="
 echo
 echo "File scanning:"

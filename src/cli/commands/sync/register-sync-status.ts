@@ -8,6 +8,7 @@ import {
   resolveLocale,
   resolveSyncConfig,
 } from './sync-options.js';
+import { describeSkipReasons } from '../../../sync/sync-key-exclusions.js';
 
 interface StatusOptions {
   locale?: string;
@@ -64,7 +65,7 @@ async function handleSyncStatus(
     } else {
       const skippedSuffix =
         status.skippedKeys > 0
-          ? `, ${status.skippedKeys} skipped (pipe pluralization)`
+          ? `, ${status.skippedKeys} skipped (${describeSkipReasons(status.skippedByReason)})`
           : '';
       Logger.output(
         `Source: ${status.sourceLocale} (${status.totalKeys} keys${skippedSuffix})\n`

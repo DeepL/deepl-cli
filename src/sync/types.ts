@@ -79,6 +79,11 @@ export interface SyncBehavior {
 export interface SyncBucketConfig {
   include: string[];
   exclude?: string[];
+  /**
+   * Key-path globs, matched against the dotted key path, for entries that are
+   * never translated: they are copied to every target with the source value.
+   */
+  exclude_keys?: string[];
   key_style?: 'nested' | 'flat';
   target_path_pattern?: string;
 }

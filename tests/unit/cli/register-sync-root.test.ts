@@ -52,6 +52,8 @@ const EMPTY_SYNC_RESULT = {
   frozen: false,
   driftDetected: false,
   lockUpdated: false,
+  skippedKeys: 0,
+  skippedByReason: {},
 };
 
 async function runSync(argv: string[], deps: ServiceDeps): Promise<void> {

@@ -92,6 +92,8 @@ function makeResult(overrides: Partial<SyncResult> = {}): SyncResult {
     frozen: false,
     driftDetected: false,
     lockUpdated: false,
+    skippedKeys: 0,
+    skippedByReason: {},
     ...overrides,
   };
 }
@@ -947,6 +949,8 @@ describe('SyncCommand', () => {
       const result = makeResult({
         fileResults: [writtenFile],
         lockUpdated: true,
+        skippedKeys: 0,
+        skippedByReason: {},
       });
       const mockService = createMockSyncService(result);
       const command = new SyncCommand(mockService);
@@ -983,6 +987,8 @@ describe('SyncCommand', () => {
       const result = makeResult({
         fileResults: [writtenFile],
         lockUpdated: false,
+        skippedKeys: 0,
+        skippedByReason: {},
       });
       const mockService = createMockSyncService(result);
       const command = new SyncCommand(mockService);
@@ -1007,6 +1013,8 @@ describe('SyncCommand', () => {
       const result = makeResult({
         fileResults: [writtenFile],
         lockUpdated: true,
+        skippedKeys: 0,
+        skippedByReason: {},
       });
       const mockService = createMockSyncService(result);
       const command = new SyncCommand(mockService);
@@ -1038,6 +1046,8 @@ describe('SyncCommand', () => {
       const result = makeResult({
         fileResults: [writtenFile, writtenFileFr],
         lockUpdated: true,
+        skippedKeys: 0,
+        skippedByReason: {},
       });
       const mockService = createMockSyncService(result);
       const command = new SyncCommand(mockService);
@@ -1078,6 +1088,8 @@ describe('SyncCommand', () => {
       const result = makeResult({
         fileResults: [{ ...writtenFile, file: '--pathspec-from-file=de' }],
         lockUpdated: false,
+        skippedKeys: 0,
+        skippedByReason: {},
       });
       const command = new SyncCommand(createMockSyncService(result));
 
@@ -1100,6 +1112,8 @@ describe('SyncCommand', () => {
       const result = makeResult({
         fileResults: [writtenFile],
         lockUpdated: false,
+        skippedKeys: 0,
+        skippedByReason: {},
       });
       const command = new SyncCommand(createMockSyncService(result));
 
@@ -1236,6 +1250,8 @@ describe('SyncCommand', () => {
       const result = makeResult({
         fileResults: [writtenFile],
         lockUpdated: true,
+        skippedKeys: 0,
+        skippedByReason: {},
       });
       const mockService = createMockSyncService(result);
       const command = new SyncCommand(mockService);
@@ -1463,6 +1479,8 @@ describe('SyncCommand', () => {
           },
         ],
         lockUpdated: true,
+        skippedKeys: 0,
+        skippedByReason: {},
       });
       const mockService = createMockSyncService(result);
       const command = new SyncCommand(mockService);

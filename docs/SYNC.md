@@ -254,6 +254,31 @@ Such a file is **skipped with a warning naming the colliding key**, and the rest
 
 On `deepl sync pull`, a **target** file whose keys collide is left exactly as it stands and reported under the `key_collision` skip reason. Pull does not fall back to rebuilding it from the source file, which would discard every local translation the TMS export does not carry.
 
+### Keys that are never translated
+
+Some values in a message file are not text to translate: a brand name, a URL, an internal comment such as `_comment`. List them per bucket under `exclude_keys`:
+
+```yaml
+buckets:
+  json:
+    include: ["locales/en.json"]
+    exclude_keys:
+      - "brand.*"
+      - "_*"
+      - "**.url"
+```
+
+Each entry is a glob matched against the whole key the parser reports. `.` separates levels (for YAML, whose parser joins levels with U+0000, `.` matches that separator too), `*` and `?` match within one level, `**` spans any number of levels, and `{a,b}` brace groups expand. So `brand.*` covers `brand.name` but not `brand.logo.alt`, `_*` covers a top-level `_comment` only, and `**.url` covers a `url` key at any depth. Entries obey the same bounds as file globs: at most 4096 characters, and at most 1000 patterns after brace expansion.
+
+An excluded key is:
+
+- never sent for translation and never billed, and it is left out of the `--dry-run` estimate, which names the count instead (`2 keys are skipped (exclude_keys): not sent for translation and not billed.`);
+- written to every target with the **source** value. A target that lacks the key, or holds another value for it, is rewritten even when nothing else changed, so a translated or hand-edited value is replaced with the source one. For PO and XLIFF, whose target files carry both sides, the value is restored the next time the target is written for another reason;
+- removed from targets when the source no longer has it, like any other key;
+- not recorded in `.deepl-sync.lock`, so it never counts as drift for `--frozen`;
+- counted in `skippedKeys` by `deepl sync status` and `deepl sync --format json`, and broken down by reason in the status `skippedByReason` field (`excluded_key`);
+- never pushed to a TMS (reported under the `excluded_key` reason), and kept at the source value by `deepl sync pull`, whatever the export holds for it.
+
 ### Bilingual formats: PO and XLIFF
 
 Nine of the eleven formats are monolingual -- a target file holds translations and nothing else, so its values *are* the translations. Gettext PO and XLIFF are **bilingual**: one file carries both sides, the source in `msgid` / `<source>` and the translation in `msgstr` / `<target>`. Every sync path that needs "the translation this target file already holds" therefore reads the translation side, never the source side:
@@ -349,6 +374,7 @@ Each bucket maps a format name to a set of file patterns. The format name must b
 |-------|------|----------|-------------|
 | `include` | `string[]` | Yes | Glob patterns for source files to include |
 | `exclude` | `string[]` | No | Glob patterns for source files to exclude |
+| `exclude_keys` | `string[]` | No | Key-path globs for keys that are never translated; they are copied to every target with the source value. See [Keys that are never translated](#keys-that-are-never-translated). |
 | `target_path_pattern` | `string` | No | Template for target file paths. Use `{locale}` for the target locale and `{basename}` for the source filename. Required for formats where the source locale is not in the source file path (e.g., Android XML, XLIFF). |
 | `key_style` | `string` | No | Accepted for compatibility and ignored: each parser keeps the key structure the file already has. |
 
@@ -839,6 +865,7 @@ deepl sync status --format json
   "sourceLocale": "en",
   "totalKeys": 142,
   "skippedKeys": 1,
+  "skippedByReason": { "excluded_key": 1 },
   "locales": [
     { "locale": "de", "complete": 140, "missing": 2, "outdated": 0, "unwritten": 0, "needsReview": 0, "coverage": 98 },
     { "locale": "fr", "complete": 142, "missing": 0, "outdated": 0, "unwritten": 0, "needsReview": 0, "coverage": 100 },
@@ -853,7 +880,7 @@ deepl sync status --format json
 
 **`unwrittenByLocale`** is a top-level array carrying the keys behind each locale's `unwritten` count: `{ "locale", "file", "keys": [...] }`, plus an `unusable` field holding the read or parse error when the target file itself could not be read.
 
-**`skippedKeys`** counts entries the parser tagged as untranslatable and excluded from the translation batch — currently only Laravel pipe-pluralization values (`|{n}`, `|[n,m]`, `|[n,*]`). Included in `totalKeys`; round-trip byte-verbatim via reconstruct.
+**`skippedKeys`** counts keys that are never sent for translation: Laravel pipe-pluralization values (`|{n}`, `|[n,m]`, `|[n,*]`), which round-trip byte-verbatim via reconstruct, and keys matched by a bucket's [`exclude_keys`](#keys-that-are-never-translated). Included in `totalKeys`. **`skippedByReason`** breaks the count down by reason: `pipe_pluralization` and `excluded_key`. The text report names the reasons after the count, e.g. `Source: en (142 keys, 1 skipped (exclude_keys))`.
 
 **JSON output contract.** The field set above is stable within a major version. `coverage` is an integer 0-100. The success payload is written to **stdout** so `deepl sync status --format json > status.json` captures it in a parseable file; diagnostic logs remain on stderr. On failure, `--format json` emits the nested error envelope `{"ok":false,"error":{"code":"...","message":"...","suggestion":"..."},"exitCode":N}` to **stdout** as well — the envelope is the command's result in the failure case, and the non-zero exit code is the failure signal — so a consumer parses one stream in both cases. `error.code` matches the error class name (e.g. `ConfigError`). The same stdout/stderr split applies to `deepl sync validate --format json` and `deepl sync audit --format json`.
 
@@ -1065,7 +1092,7 @@ deepl sync push [OPTIONS]
 
 **A key with no translation yet is not pushed.** Push reads each target file and uploads the translation it holds. A bilingual target file (see [Bilingual formats: PO and XLIFF](#bilingual-formats-po-and-xliff)) lists every key the source has, translated or not, so pushing such a key would upload its source text as the locale's translation and make the TMS the authority for it -- a later `pull` would then write English into the target file. Those keys are skipped and reported under the `untranslated` reason, with the pushed count reflecting only what was actually sent. A PO entry flagged `#, fuzzy`, and an XLIFF unit whose review `state` says the translation is not finished, are skipped too, under `needs_review`: they have a translation, but one their own toolchain will not ship (see [Bilingual formats](#bilingual-formats-po-and-xliff)). For a monolingual format nothing is skipped on this account: every key the target file lists has a value.
 
-Two further reasons can appear in the `(N skipped: …)` summary for either command: `no_matches`, when a bucket's source file yielded no keys for that locale, and `pipe_pluralization`, for Laravel pipe-pluralization values (`|{n}`, `|[n,m]`, `|[n,*]`), which are never sent to a TMS -- one exported string cannot fill their branches, the same reason `plural_entry` exists for gettext and Android plurals.
+Two further reasons can appear in the `(N skipped: …)` summary for either command: `no_matches`, when a bucket's source file yielded no keys for that locale, and `pipe_pluralization`, for Laravel pipe-pluralization values (`|{n}`, `|[n,m]`, `|[n,*]`), which are never sent to a TMS -- one exported string cannot fill their branches, the same reason `plural_entry` exists for gettext and Android plurals. `push` also reports `excluded_key` for keys matched by a bucket's [`exclude_keys`](#keys-that-are-never-translated), which are never sent to a TMS either.
 
 ### `deepl sync pull`
 

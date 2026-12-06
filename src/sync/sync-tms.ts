@@ -32,6 +32,11 @@ import {
   partitionEntries,
   walkBuckets,
 } from './sync-bucket-walker.js';
+import {
+  SKIP_REASON_EXCLUDED_KEY,
+  skipReasonOf,
+  verbatimEntries,
+} from './sync-key-exclusions.js';
 import { Logger } from '../utils/logger.js';
 import { sweepStaleBackups, resolveBakSweepAgeMs } from './sync-bak-cleanup.js';
 import { readTargetFile } from './sync-target-read.js';
@@ -45,6 +50,7 @@ export type SkipReason =
   | 'target_missing'
   | 'no_matches'
   | 'pipe_pluralization'
+  | 'excluded_key'
   | 'key_collision'
   | 'unusable_target'
   | 'untranslated'
@@ -74,6 +80,7 @@ const SKIP_REASON_LABELS: Record<SkipReason, string> = {
   target_missing: 'target file not yet present',
   no_matches: 'no matching keys',
   pipe_pluralization: 'pipe-pluralization (never sent to TMS)',
+  excluded_key: 'excluded by exclude_keys (never sent to TMS)',
   key_collision: 'target file keys collide (left untouched)',
   unusable_target: 'target file could not be read (left untouched)',
   untranslated: 'no translation in the target file',
@@ -89,6 +96,12 @@ const SKIP_REASON_LABELS: Record<SkipReason, string> = {
  * records by `SkipReason` so each cause is called out with its own count.
  * Returns an empty string when there's nothing to skip.
  */
+function pushSkipReason(entry: ExtractedEntry): SkipReason {
+  return skipReasonOf(entry) === SKIP_REASON_EXCLUDED_KEY
+    ? 'excluded_key'
+    : 'pipe_pluralization';
+}
+
 export function formatSkippedSummary(skipped: SkippedRecord[]): string {
   if (skipped.length === 0) return '';
   const counts = new Map<SkipReason, number>();
@@ -172,7 +185,7 @@ export async function pushTranslations(
           skipped.push({
             file: relPath,
             locale,
-            reason: 'pipe_pluralization',
+            reason: pushSkipReason(skippedEntry),
             key: skippedEntry.key,
           });
         }
@@ -387,11 +400,14 @@ export async function pullTranslations(
         continue;
       }
 
-      const translatedEntries = mergePulledTranslations(
-        sourceEntries,
-        applicableKeys,
-        existingTargetEntries
-      );
+      const translatedEntries = [
+        ...mergePulledTranslations(
+          sourceEntries,
+          applicableKeys,
+          existingTargetEntries
+        ),
+        ...verbatimEntries(walked.skippedEntries),
+      ];
 
       for (const entry of pulledEntries) {
         const local = existingTargetEntries.get(entry.key);
