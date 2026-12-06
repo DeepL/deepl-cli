@@ -20,29 +20,13 @@
 * **sync:** `tms.api_key` and `tms.token` in `.deepl-sync.yaml` exit 7.
 Set `TMS_API_KEY` / `TMS_TOKEN` instead, and rotate any credential that was
 ever committed.
-
-🤖 Generated with [Claude Code](https://claude.com/claude-code)
-
-Co-Authored-By: Claude <noreply@anthropic.com>
 * **auth:** `deepl auth set-key <KEY>` exits 6. Use `deepl auth set-key
 --from-stdin < keyfile`, pipe the key in, or run `deepl init`.
-
-🤖 Generated with [Claude Code](https://claude.com/claude-code)
-
-Co-Authored-By: Claude <noreply@anthropic.com>
 * deepl sync init --source-lang/--target-langs (deprecated 1.x aliases) are removed at the 2.0 cut; use --source-locale/--target-locales. Non-idempotent POSTs are no longer retried on 5xx or client-side timeout.
 * **package:** the install string is now `npm install -g @deepl/cli`.
-
-🤖 Generated with [Claude Code](https://claude.com/claude-code)
-
-Co-authored-by: Claude <noreply@anthropic.com>
-* **cache:** Node.js >= 24.0.0 is now required. Node 18/20 lack
+* **cache:** Node.js >= 24.15.0 is now required. Node 18/20 lack
 node:sqlite entirely; Node 22 emits an ExperimentalWarning and bundles
 an older SQLite (3.50.4).
-
-🤖 Generated with [Claude Code](https://claude.com/claude-code)
-
-Co-authored-by: Claude <noreply@anthropic.com>
 
 ### Added
 
