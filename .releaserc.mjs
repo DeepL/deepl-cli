@@ -1,6 +1,31 @@
 const gitlabProjectUrl = process.env.CI_PROJECT_URL;
 const publicRepositoryUrl = 'https://github.com/DeepL/deepl-cli';
 
+// Commit bodies end in attribution trailers, and the parser folds everything
+// after a BREAKING CHANGE footer into the note, trailers included.
+const TRAILER_LINE = /^(?:🤖 Generated with \[Claude Code\]|co-authored-by:)/i;
+
+function stripTrailers(text) {
+  return text
+    .split('\n')
+    .filter((line) => !TRAILER_LINE.test(line))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+function finalizeContext(context) {
+  const noteGroups = (context.noteGroups ?? [])
+    .map((group) => ({
+      ...group,
+      notes: group.notes
+        .map((note) => ({ ...note, text: stripTrailers(note.text) }))
+        .filter((note) => note.text !== ''),
+    }))
+    .filter((group) => group.notes.length > 0);
+  return { ...context, noteGroups };
+}
+
 export default {
   branches: ['main'],
   repositoryUrl: gitlabProjectUrl ? `${gitlabProjectUrl}.git` : undefined,
@@ -37,6 +62,7 @@ export default {
           compareUrlFormat: `${publicRepositoryUrl}/compare/{{previousTag}}...{{currentTag}}`,
           issueUrlFormat: `${publicRepositoryUrl}/issues/{{id}}`,
         },
+        writerOpts: { finalizeContext },
       },
     ],
     [
