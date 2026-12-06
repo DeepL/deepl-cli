@@ -30,13 +30,17 @@ floor is higher. 24.15.0 is the release where `node:sqlite` stopped emitting an
 command. Running under an older Node fails fast with a one-line error and exit 6
 rather than crashing later.
 
-**The package is published as `@deepl/cli`.** The command is still `deepl`.
+**The package is published as `@deepl/cli`.** 1.x was never published to npm; it
+was installed by running `npm link` in a source checkout, under the package name
+`deepl-cli`. The command is still `deepl`, so remove the linked 1.x install before
+installing 2.0.0, or npm refuses to overwrite the existing `deepl` binary.
 
 ```bash
-# 1.x
-npm install -g deepl-cli
+# 1.x — linked from a source checkout
+npm link
 
 # 2.0.0
+npm uninstall -g deepl-cli
 npm install -g @deepl/cli
 ```
 
