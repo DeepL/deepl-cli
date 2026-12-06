@@ -8,7 +8,7 @@ DeepL CLI is a command-line interface for the DeepL API that integrates translat
 
 - **Version**: see `package.json` (the single source of truth; `src/version.ts` reads it at runtime)
 - **Tests**: see `npm test` output (target: all green; coverage thresholds enforced by jest config)
-- **Test mix**: ~70-75% unit, ~25-30% integration/e2e
+- **Test mix**: ~80% unit, ~20% integration/e2e, plus a small fast-check property suite in `tests/property/`
 
 ### Architecture
 
@@ -28,6 +28,10 @@ API Client (Translate, Write, Glossary, Document, Voice,
            ↓
 Storage (node:sqlite Cache, Config) + Static Data (src/data — language registry)
 ```
+
+### Repository
+
+The canonical repository is DeepL's internal GitLab project (remote `origin`); work lands there through merge requests. github.com/DeepL/deepl-cli is an automated push mirror of it, so nobody pushes to GitHub directly. External contributions can arrive as GitHub pull requests; maintainers bring them into a GitLab merge request.
 
 ### Configuration
 
@@ -72,20 +76,21 @@ Always write tests before implementation code. Test behavior, not implementation
 
 ## Versioning and Changelog
 
-Releases are automatic. Every merge to `main` runs semantic-release, which reads the conventional commits since the last tag, picks the version, writes `CHANGELOG.md`, commits `chore(release): X.Y.Z`, tags it, publishes `@deepl/cli` to npm, and creates the GitLab release. The push mirror carries the tag to GitHub, where `.github/workflows/release.yml` creates the GitHub Release from the release commit's body. A GitLab job after the release (`homebrew`, defined in `oss-ci-lib`) then points `Formula/deepl-cli.rb` in `DeepL/homebrew-tap` at the new npm tarball. Never edit the version in `package.json` or add `CHANGELOG.md` entries by hand.
+Releases are automatic. Every merge to `main` runs semantic-release (configured in `.releaserc.mjs`), which reads the conventional commits since the last tag, picks the version, writes `CHANGELOG.md`, commits `chore(release): X.Y.Z`, tags it, publishes `@deepl/cli` to npm, and creates the GitLab release. The push mirror carries the tag to GitHub, where `.github/workflows/release.yml` creates the GitHub Release from the release commit's body. A GitLab job after the release (`homebrew`, defined in `oss-ci-lib`) then points `Formula/deepl-cli.rb` in `DeepL/homebrew-tap` at the new npm tarball. Never edit the version in `package.json` or add `CHANGELOG.md` entries by hand.
 
 The commit type decides the release, so choose it for what the change does to users:
 
 - `feat:` → MINOR (listed under **Added**)
 - `fix:` → PATCH (**Fixed**); `perf:` → PATCH (**Changed**)
-- `!` after the type, or a `BREAKING CHANGE:` footer → MAJOR
+- `!` after the type, or a `BREAKING CHANGE:` footer → MAJOR (listed under **⚠ BREAKING CHANGES**)
+- A revert (`git revert`'s default `Revert "…"` message) → PATCH, with no changelog entry
 - `docs:`, `ci:`, `build:`, `chore:`, `refactor:`, `test:`, `style:` → no release and no changelog entry
 
-The commit subject becomes the changelog line, so write it for users. Put anything a user must act on in the commit body and in `docs/MIGRATION.md`.
+The commit subject becomes the changelog line, so write it for users. For a breaking change, the text of the `BREAKING CHANGE:` footer becomes the breaking-change note; the rest of the commit body is not published. Put anything a user must act on in that footer and in `docs/MIGRATION.md`. Attribution trailer lines (`🤖 Generated with [Claude Code]…`, `Co-authored-by:`) are filtered out of the notes.
 
 ### Before merging a releasing change
 
-Everything that used to happen at release time now has to land with the change itself, because the merge ships it:
+The merge ships the release, so these steps land with the change itself:
 
 1. Refresh the bundled language lists when they drift: `npm run check:languages` reports which list is stale, `npm run generate:languages` rewrites them (needs `DEEPL_API_KEY` and a current build; rebuild after regenerating, since the generator reads the derivation out of `dist/`). Both come from `GET /v3/languages`: the translation snapshot (`resource=translate_text`) and the Write target list (`resource=write`). Neither list is a hard gate: a well-formed code absent from either defers to the API with a warning. What goes stale is `deepl languages` offline, the derived core/regional/extended tiers, and the "Bundled options:" list `write`/`correct` print in their errors
 2. For a breaking change: cover it in `docs/MIGRATION.md`, and update the supported-versions table in `SECURITY.md` if it starts a new major
@@ -127,7 +132,7 @@ src/
 
 - **Jest** + **ts-jest** - Test runner with TypeScript support
 - **nock** - HTTP request mocking for API tests
-- **memfs** - File system mocking
+- **fast-check** - Property-based tests (`tests/property/`)
 
 ### Test Types
 
@@ -170,7 +175,7 @@ describe('ComponentName', () => {
 
 - Unit tests: Jest mocks or nock for external APIs
 - Integration tests: nock for HTTP, real implementations internally
-- File system: memfs where needed
+- File system: real temporary directories (`fs.mkdtempSync` under `os.tmpdir()`)
 - Test isolation: `DEEPL_CONFIG_DIR` env var pointing to temp directory
 
 ## Git Commit Guidelines
@@ -183,16 +188,16 @@ Use conventional commits:
 [optional body]
 ```
 
-**Types**: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `perf`, `style`
+**Types**: `feat`, `fix`, `perf`, `refactor`, `test`, `docs`, `ci`, `build`, `chore`, `style`, `revert`
 
 - Make separate commits per logical change
 - Group tests with the logic they test
 - **Run `npm run lint` and `npm run type-check` before every commit**
 - **Never silence a lint warning to get past the gate** — `lint` runs with `--max-warnings 0`, so a warning fails CI. Fix the cause; if a rule genuinely does not apply, scope a disable directive to the code it covers and say why
 
-## Pull Request Guidelines
+## Merge Request Guidelines
 
-PR descriptions should include:
+MR descriptions should include:
 
 1. **Summary** - What changed and why (1-2 sentences)
 2. **Changes Made** - Bullet points of specific changes
@@ -226,8 +231,14 @@ npm run test:coverage       # Tests with coverage report
 npm run lint                # Lint code
 npm run lint:fix            # Fix lint issues
 npm run type-check          # TypeScript type checking
+npm run format              # Check formatting (Prettier)
+npm run format:fix          # Apply formatting
+npm run check-deps          # Check src/ imports are declared dependencies
+npm run audit               # npm audit of runtime dependencies
 npm run build               # Build project
 npm run dev                 # Run CLI locally
+npm run check:languages     # Report stale bundled language lists
+npm run generate:languages  # Regenerate them (needs DEEPL_API_KEY and a build)
 npm run examples            # Run all example scripts
 npm run examples:fast       # Run examples (skip slow ones)
 ```
@@ -238,7 +249,7 @@ npm run examples:fast       # Run examples (skip slow ones)
 
 API.md must accurately reflect the implementation. When adding new flags or commands:
 
-1. Verify the flag exists in source: `grep "\.option.*--flag-name" src/cli/index.ts`
+1. Verify the flag exists in source: `grep -rn -- "--flag-name" src/cli` (commands are registered in `src/cli/commands/register-*.ts` and `src/cli/commands/sync/`); `tests/unit/docs/documented-surface.test.ts` also fails on a documented `deepl …` invocation the CLI does not accept
 2. Ensure synopsis matches commander.js definitions
 3. Verify default values match code
 4. Test documented examples against the actual CLI
@@ -247,9 +258,9 @@ API.md must accurately reflect the implementation. When adding new flags or comm
 
 New features should include an example script in `examples/`:
 
-- Sequential numbering (`examples/13-new-feature.sh`), executable (`chmod +x`)
+- Next free number (`examples/41-new-feature.sh`), executable (`chmod +x`)
 - Include API key check, use `/tmp` for temp files, clean up on exit
-- Add to `examples/run-all.sh` EXAMPLES array
+- Add to `examples/run-all.sh` EXAMPLES array, inside its topic group
 - Reference in `examples/README.md`
 
 ## Agent Teamwork Guidelines
