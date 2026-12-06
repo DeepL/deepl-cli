@@ -11,6 +11,7 @@ import { spawn, ChildProcess } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import { createTestConfigDir, createTestDir, makeNodeRunCLI } from '../helpers';
+import { withNetworkGuard } from '../hermetic-deepl';
 
 const BREAK_SQLITE_PRELOAD = `'use strict';
 const { registerHooks } = require('node:module');
@@ -44,7 +45,9 @@ describe('CLI with unavailable cache backend E2E', () => {
   ) => { status: number; output: string };
 
   function brokenEnv(): { env: Record<string, string> } {
-    return { env: { NODE_OPTIONS: `--require ${preloadPath}` } };
+    return {
+      env: { NODE_OPTIONS: withNetworkGuard(`--require ${preloadPath}`) },
+    };
   }
 
   function startMockServer(): Promise<number> {

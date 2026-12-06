@@ -16,6 +16,7 @@ import { spawnSync, SpawnSyncReturns } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import { createTestConfigDir, createTestDir } from '../helpers';
+import { withNetworkGuard } from '../hermetic-deepl';
 
 const CLI_PATH = path.join(process.cwd(), 'dist/cli/index.js');
 const CONFIG_EXIT_CODE = 7;
@@ -62,7 +63,7 @@ describe('CLI sync glob bomb containment', () => {
           ...process.env,
           DEEPL_CONFIG_DIR: testConfig.path,
           NO_COLOR: '1',
-          NODE_OPTIONS: '--max-old-space-size=512',
+          NODE_OPTIONS: withNetworkGuard('--max-old-space-size=512'),
         },
         stdio: ['ignore', 'pipe', 'pipe'],
         timeout: 30000,

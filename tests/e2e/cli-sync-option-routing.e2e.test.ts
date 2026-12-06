@@ -17,6 +17,7 @@ import { spawnSync, SpawnSyncReturns } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import { createTestConfigDir, createTestDir } from '../helpers';
+import { withNetworkGuard } from '../hermetic-deepl';
 
 const CLI_PATH = path.join(process.cwd(), 'dist/cli/index.js');
 
@@ -92,9 +93,9 @@ describe('CLI sync option routing E2E', () => {
           DEEPL_API_KEY: 'mock-api-key-for-testing:fx',
           NO_COLOR: '1',
           CI: undefined,
-          // Ambient NODE_OPTIONS can make node print warnings to stderr, which
-          // the JSON-envelope assertions parse.
-          NODE_OPTIONS: undefined,
+          // Only the network guard: ambient NODE_OPTIONS can make node print
+          // warnings to stderr, which the JSON-envelope assertions parse.
+          NODE_OPTIONS: withNetworkGuard(),
           NODE_NO_WARNINGS: '1',
         },
         stdio: ['ignore', 'pipe', 'pipe'],

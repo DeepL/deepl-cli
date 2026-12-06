@@ -1,5 +1,7 @@
 import installHermeticDeepl, {
+  installNetworkGuard,
   isolateCredentialEnvironment,
+  isolateProxyEnvironment,
 } from './hermetic-deepl';
 
 /**
@@ -12,4 +14,6 @@ import installHermeticDeepl, {
 export default function globalSetup(): void {
   installHermeticDeepl();
   isolateCredentialEnvironment();
+  isolateProxyEnvironment();
+  installNetworkGuard();
 }
