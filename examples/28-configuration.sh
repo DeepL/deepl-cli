@@ -37,6 +37,9 @@ echo
 echo "   API base URL:"
 deepl config get api.baseUrl
 echo
+echo "   Endpoint a request will actually use, and why:"
+deepl config get --resolved-endpoint --format text
+echo
 
 # Example 3: Set configuration values
 echo "3. Set configuration values"

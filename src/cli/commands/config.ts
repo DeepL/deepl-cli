@@ -4,6 +4,12 @@
  */
 
 import { ConfigService } from '../../storage/config.js';
+import {
+  resolveEndpointWithSource,
+  type ResolvedEndpoint,
+} from '../../utils/resolve-endpoint.js';
+import { validateApiUrl } from '../../utils/validate-url.js';
+import { sanitizeForTerminal } from '../../utils/control-chars.js';
 
 const BOOLEAN_KEYS = [
   'api.usePro',
@@ -69,6 +75,37 @@ export class ConfigCommand {
    */
   async reset(): Promise<void> {
     this.config.clear();
+  }
+
+  /**
+   * The base URL a request would use and the rule that chose it, from the same
+   * inputs createDeepLClient reads: the config key ahead of DEEPL_API_KEY, then
+   * api.baseUrl and api.usePro. Works without a key, and sends nothing.
+   */
+  resolvedEndpoint(apiUrlOverride?: string): ResolvedEndpoint {
+    const apiKey =
+      this.config.getValue<string>('auth.apiKey') ??
+      process.env['DEEPL_API_KEY'] ??
+      '';
+    const resolved = resolveEndpointWithSource({
+      apiKey,
+      configBaseUrl: this.config.getValue<string>('api.baseUrl'),
+      usePro: this.config.getValue<boolean>('api.usePro'),
+      apiUrlOverride,
+    });
+    validateApiUrl(resolved.url);
+    return resolved;
+  }
+
+  formatResolvedEndpoint({ url, source }: ResolvedEndpoint): string {
+    const reasons = {
+      flag: 'flag: set by --api-url',
+      config: `config: set by api.baseUrl in ${this.config.configFilePath}`,
+      'key-suffix': 'key-suffix: the API key ends in :fx',
+      'use-pro': 'use-pro: api.usePro is false',
+      default: 'default',
+    } as const;
+    return sanitizeForTerminal(`${url} (${reasons[source]})`);
   }
 
   /**

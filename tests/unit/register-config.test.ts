@@ -29,6 +29,8 @@ const mockConfigCommandInstance = {
   set: jest.fn(),
   list: jest.fn(),
   reset: jest.fn(),
+  resolvedEndpoint: jest.fn(),
+  formatResolvedEndpoint: jest.fn(),
 };
 
 jest.mock('../../src/cli/commands/config', () => ({
@@ -95,6 +97,123 @@ describe('registerConfig', () => {
       await program.parseAsync(['node', 'test', 'config', 'get', 'key']);
       expect(handleError).toHaveBeenCalledWith(
         expect.objectContaining({ message: 'get failed' })
+      );
+    });
+  });
+
+  describe('config get --resolved-endpoint', () => {
+    const resolved = {
+      url: 'https://api-free.deepl.com',
+      source: 'key-suffix',
+    };
+
+    beforeEach(() => {
+      mockConfigCommandInstance.resolvedEndpoint.mockReturnValue(resolved);
+      mockConfigCommandInstance.formatResolvedEndpoint.mockReturnValue(
+        'https://api-free.deepl.com (key-suffix: the API key ends in :fx)'
+      );
+    });
+
+    it('prints the resolved endpoint as JSON by default, like config get', async () => {
+      await program.parseAsync([
+        'node',
+        'test',
+        'config',
+        'get',
+        '--resolved-endpoint',
+      ]);
+      expect(mockConfigCommandInstance.resolvedEndpoint).toHaveBeenCalledWith(
+        undefined
+      );
+      expect(mockConfigCommandInstance.get).not.toHaveBeenCalled();
+      expect(Logger.output).toHaveBeenCalledWith(
+        JSON.stringify(resolved, null, 2)
+      );
+    });
+
+    it('prints one line under --format text', async () => {
+      await program.parseAsync([
+        'node',
+        'test',
+        'config',
+        'get',
+        '--resolved-endpoint',
+        '--format',
+        'text',
+      ]);
+      expect(
+        mockConfigCommandInstance.formatResolvedEndpoint
+      ).toHaveBeenCalledWith(resolved);
+      expect(Logger.output).toHaveBeenCalledWith(
+        'https://api-free.deepl.com (key-suffix: the API key ends in :fx)'
+      );
+    });
+
+    it('passes --api-url through as the override', async () => {
+      await program.parseAsync([
+        'node',
+        'test',
+        'config',
+        'get',
+        '--resolved-endpoint',
+        '--api-url',
+        'https://proxy.example.com',
+      ]);
+      expect(mockConfigCommandInstance.resolvedEndpoint).toHaveBeenCalledWith(
+        'https://proxy.example.com'
+      );
+    });
+
+    it('rejects a key argument alongside --resolved-endpoint', async () => {
+      await program.parseAsync([
+        'node',
+        'test',
+        'config',
+        'get',
+        'api.baseUrl',
+        '--resolved-endpoint',
+      ]);
+      expect(handleError).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'ValidationError',
+          message: expect.stringMatching(/--resolved-endpoint.*key/),
+        })
+      );
+      expect(mockConfigCommandInstance.resolvedEndpoint).not.toHaveBeenCalled();
+      expect(Logger.output).not.toHaveBeenCalled();
+    });
+
+    it('rejects --api-url without --resolved-endpoint', async () => {
+      await program.parseAsync([
+        'node',
+        'test',
+        'config',
+        'get',
+        '--api-url',
+        'https://proxy.example.com',
+      ]);
+      expect(handleError).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'ValidationError',
+          message: expect.stringMatching(/--api-url.*--resolved-endpoint/),
+        })
+      );
+      expect(mockConfigCommandInstance.get).not.toHaveBeenCalled();
+    });
+
+    it('routes a resolution failure to handleError', async () => {
+      mockConfigCommandInstance.resolvedEndpoint.mockImplementation(() => {
+        throw new Error('Insecure HTTP URL rejected');
+      });
+      await program.parseAsync([
+        'node',
+        'test',
+        'config',
+        'get',
+        '--resolved-endpoint',
+      ]);
+      expect(handleError).toHaveBeenCalledWith(
+        expect.objectContaining({ message: 'Insecure HTTP URL rejected' })
       );
     });
   });

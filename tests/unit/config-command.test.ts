@@ -373,4 +373,116 @@ describe('ConfigCommand', () => {
       await expect(configCommand.reset()).rejects.toThrow('Failed to reset');
     });
   });
+
+  describe('resolvedEndpoint()', () => {
+    const originalEnvKey = process.env['DEEPL_API_KEY'];
+
+    afterEach(() => {
+      if (originalEnvKey === undefined) delete process.env['DEEPL_API_KEY'];
+      else process.env['DEEPL_API_KEY'] = originalEnvKey;
+    });
+
+    function withConfig(values: Record<string, unknown>): void {
+      (mockConfigService.getValue as jest.Mock).mockImplementation(
+        (key: string) => values[key]
+      );
+      Object.defineProperty(mockConfigService, 'configFilePath', {
+        value: '/home/u/.config/deepl-cli/config.json',
+        configurable: true,
+      });
+    }
+
+    it('reports the --api-url override as the flag source', () => {
+      withConfig({ 'auth.apiKey': 'k:fx' });
+      expect(
+        configCommand.resolvedEndpoint('https://proxy.example.com')
+      ).toEqual({ url: 'https://proxy.example.com', source: 'flag' });
+    });
+
+    it('reports a non-standard api.baseUrl as the config source', () => {
+      withConfig({
+        'auth.apiKey': 'k:fx',
+        'api.baseUrl': 'https://api-jp.deepl.com',
+      });
+      expect(configCommand.resolvedEndpoint()).toEqual({
+        url: 'https://api-jp.deepl.com',
+        source: 'config',
+      });
+    });
+
+    it('routes a :fx config key to the free endpoint', () => {
+      withConfig({
+        'auth.apiKey': 'abc:fx',
+        'api.baseUrl': 'https://api.deepl.com',
+        'api.usePro': true,
+      });
+      expect(configCommand.resolvedEndpoint()).toEqual({
+        url: 'https://api-free.deepl.com',
+        source: 'key-suffix',
+      });
+    });
+
+    it('falls back to DEEPL_API_KEY when the config holds no key', () => {
+      withConfig({});
+      process.env['DEEPL_API_KEY'] = 'from-env:fx';
+      expect(configCommand.resolvedEndpoint().source).toBe('key-suffix');
+    });
+
+    it('prefers the config key over DEEPL_API_KEY, as requests do', () => {
+      withConfig({ 'auth.apiKey': 'from-config' });
+      process.env['DEEPL_API_KEY'] = 'from-env:fx';
+      expect(configCommand.resolvedEndpoint()).toEqual({
+        url: 'https://api.deepl.com',
+        source: 'default',
+      });
+    });
+
+    it('works with no key configured', () => {
+      withConfig({ 'api.usePro': false });
+      delete process.env['DEEPL_API_KEY'];
+      expect(configCommand.resolvedEndpoint()).toEqual({
+        url: 'https://api-free.deepl.com',
+        source: 'use-pro',
+      });
+    });
+
+    it('rejects an endpoint a request would reject', () => {
+      withConfig({});
+      delete process.env['DEEPL_API_KEY'];
+      expect(() =>
+        configCommand.resolvedEndpoint('http://evil.example.com')
+      ).toThrow(/Insecure HTTP URL rejected/);
+    });
+  });
+
+  describe('formatResolvedEndpoint()', () => {
+    beforeEach(() => {
+      Object.defineProperty(mockConfigService, 'configFilePath', {
+        value: '/home/u/.config/deepl-cli/config.json',
+        configurable: true,
+      });
+    });
+
+    it.each([
+      ['flag', 'https://x.test', 'https://x.test (flag: set by --api-url)'],
+      [
+        'config',
+        'https://x.test',
+        'https://x.test (config: set by api.baseUrl in /home/u/.config/deepl-cli/config.json)',
+      ],
+      [
+        'key-suffix',
+        'https://api-free.deepl.com',
+        'https://api-free.deepl.com (key-suffix: the API key ends in :fx)',
+      ],
+      [
+        'use-pro',
+        'https://api-free.deepl.com',
+        'https://api-free.deepl.com (use-pro: api.usePro is false)',
+      ],
+      ['default', 'https://api.deepl.com', 'https://api.deepl.com (default)'],
+    ] as const)('renders the %s source on one line', (source, url, line) => {
+      expect(configCommand.formatResolvedEndpoint({ url, source })).toBe(line);
+    });
+  });
 });

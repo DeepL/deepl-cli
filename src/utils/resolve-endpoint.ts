@@ -103,7 +103,24 @@ export function nonStandardEndpointWarning(
 }
 
 /**
- * Resolves the effective API base URL.
+ * Which rule of resolveEndpoint's priority picked the base URL:
+ *   - `flag`: the --api-url CLI flag
+ *   - `config`: an api.baseUrl in the config on a host other than the two
+ *     standard ones
+ *   - `key-suffix`: the API key ends in `:fx`, so the free endpoint
+ *   - `use-pro`: api.usePro is false, so the free endpoint
+ *   - `default`: none of the above, so the pro endpoint
+ */
+export type ResolvedEndpointSource =
+  'flag' | 'config' | 'key-suffix' | 'use-pro' | 'default';
+
+export interface ResolvedEndpoint {
+  url: string;
+  source: ResolvedEndpointSource;
+}
+
+/**
+ * Resolves the effective API base URL and the rule that chose it.
  *
  * Priority:
  *   1. --api-url CLI flag (apiUrlOverride)
@@ -112,24 +129,31 @@ export function nonStandardEndpointWarning(
  *   4. usePro === false → free endpoint
  *   5. Default → pro endpoint
  */
-export function resolveEndpoint(options: ResolveEndpointOptions): string {
+export function resolveEndpointWithSource(
+  options: ResolveEndpointOptions
+): ResolvedEndpoint {
   const { apiKey, configBaseUrl, usePro, apiUrlOverride } = options;
 
   if (apiUrlOverride) {
-    return apiUrlOverride;
+    return { url: apiUrlOverride, source: 'flag' };
   }
 
   if (configBaseUrl && !hasStandardDeepLHostname(configBaseUrl)) {
-    return configBaseUrl;
+    return { url: configBaseUrl, source: 'config' };
   }
 
   if (isFreeKey(apiKey)) {
-    return FREE_API_URL;
+    return { url: FREE_API_URL, source: 'key-suffix' };
   }
 
   if (usePro === false) {
-    return FREE_API_URL;
+    return { url: FREE_API_URL, source: 'use-pro' };
   }
 
-  return PRO_API_URL;
+  return { url: PRO_API_URL, source: 'default' };
+}
+
+/** The effective API base URL; see resolveEndpointWithSource for the priority. */
+export function resolveEndpoint(options: ResolveEndpointOptions): string {
+  return resolveEndpointWithSource(options).url;
 }

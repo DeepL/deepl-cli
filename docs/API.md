@@ -2445,6 +2445,13 @@ deepl config list --format text
 
 Get a specific configuration value, or all values if key is omitted.
 
+**Synopsis:**
+
+```bash
+deepl config get [key] [--format text|json]
+deepl config get --resolved-endpoint [--api-url <url>] [--format text|json]
+```
+
 **Arguments:**
 
 - `key` (optional) - Configuration key in dot notation (e.g., `cache.maxSize`, `auth.apiKey`)
@@ -2452,6 +2459,31 @@ Get a specific configuration value, or all values if key is omitted.
 **Options:**
 
 - `--format <format>` - Output format: `text`, `json` (default: `json`)
+- `--resolved-endpoint` - Print the API base URL a request would use and the rule that chose it, instead of a config value. Takes no `key` (exit `6` if one is given).
+- `--api-url <url>` - Only with `--resolved-endpoint`: resolve as if a command had been passed this `--api-url` (exit `6` without `--resolved-endpoint`).
+
+**Resolved endpoint.** `--resolved-endpoint` applies the same resolution every API request uses, in this priority order, and reports which rule won:
+
+| `source` | When | URL |
+|----------|------|-----|
+| `flag` | `--api-url` was given | that URL |
+| `config` | `api.baseUrl` is on a host other than `api.deepl.com` / `api-free.deepl.com` | `api.baseUrl` |
+| `key-suffix` | the API key ends in `:fx` | `https://api-free.deepl.com` |
+| `use-pro` | `api.usePro` is `false` | `https://api-free.deepl.com` |
+| `default` | none of the above | `https://api.deepl.com` |
+
+The key is read the way requests read it (`auth.apiKey` in the config, then `DEEPL_API_KEY`) but only to check its `:fx` suffix: it is never printed. No network request is made, and no key is needed; without one the source is `config`, `use-pro` or `default`. A URL a request would refuse, such as plain `http://` to a remote host, fails here with the same `ValidationError` (exit `6`). The global `--config` file is honoured.
+
+JSON output (the default) is one object:
+
+```json
+{
+  "url": "https://api-free.deepl.com",
+  "source": "key-suffix"
+}
+```
+
+`--format text` prints one line, the URL followed by the source and the reason: `https://api-free.deepl.com (key-suffix: the API key ends in :fx)`. For the `config` source the line names the config file that set `api.baseUrl`.
 
 **Examples:**
 
@@ -2465,6 +2497,20 @@ deepl config get cache.maxSize
 # Human-readable output
 deepl config get cache.maxSize --format text
 # cache.maxSize = 1073741824
+
+# Where would a request go, and why?
+deepl config get --resolved-endpoint
+# {
+#   "url": "https://api.deepl.com",
+#   "source": "default"
+# }
+
+deepl config get --resolved-endpoint --format text
+# https://api-free.deepl.com (key-suffix: the API key ends in :fx)
+
+# Resolve as a command with --api-url would
+deepl config get --resolved-endpoint --api-url https://proxy.example.com --format text
+# https://proxy.example.com (flag: set by --api-url)
 ```
 
 ##### `set <key> <value>`

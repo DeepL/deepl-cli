@@ -1,5 +1,6 @@
 import {
   resolveEndpoint,
+  resolveEndpointWithSource,
   isStandardDeepLUrl,
   isFreeKey,
   nonStandardEndpointWarning,
@@ -211,4 +212,84 @@ describe('resolveEndpoint', () => {
       ).toBe(FREE);
     }
   );
+});
+
+describe('resolveEndpointWithSource', () => {
+  it.each<
+    [
+      string,
+      Parameters<typeof resolveEndpointWithSource>[0],
+      ReturnType<typeof resolveEndpointWithSource>,
+    ]
+  >([
+    [
+      'flag',
+      {
+        apiKey: 'k:fx',
+        configBaseUrl: 'https://proxy.example.com',
+        usePro: false,
+        apiUrlOverride: 'https://override.test',
+      },
+      { url: 'https://override.test', source: 'flag' },
+    ],
+    [
+      'config (non-standard baseUrl)',
+      { apiKey: 'k:fx', configBaseUrl: 'https://proxy.example.com' },
+      { url: 'https://proxy.example.com', source: 'config' },
+    ],
+    [
+      'key-suffix',
+      { apiKey: 'k:fx', configBaseUrl: PRO, usePro: true },
+      { url: FREE, source: 'key-suffix' },
+    ],
+    [
+      'use-pro',
+      { apiKey: 'k-pro', configBaseUrl: PRO, usePro: false },
+      { url: FREE, source: 'use-pro' },
+    ],
+    [
+      'default',
+      { apiKey: 'k-pro', configBaseUrl: PRO, usePro: true },
+      { url: PRO, source: 'default' },
+    ],
+    [
+      'default with no key at all',
+      { apiKey: '' },
+      { url: PRO, source: 'default' },
+    ],
+    [
+      'use-pro with no key at all',
+      { apiKey: '', usePro: false },
+      { url: FREE, source: 'use-pro' },
+    ],
+    [
+      'default when the config baseUrl is a standard host with a path',
+      { apiKey: 'k-pro', configBaseUrl: 'https://api-free.deepl.com/v2' },
+      { url: PRO, source: 'default' },
+    ],
+  ])('%s', (_label, options, expected) => {
+    expect(resolveEndpointWithSource(options)).toEqual(expected);
+  });
+
+  it('always agrees with resolveEndpoint', () => {
+    const keys = ['', 'k-pro', 'k:fx'];
+    const baseUrls = [
+      undefined,
+      PRO,
+      FREE,
+      'https://api.deepl.com/v2',
+      'https://api-jp.deepl.com',
+    ];
+    const usePros = [undefined, true, false];
+    const overrides = [undefined, 'https://override.test'];
+    for (const apiKey of keys)
+      for (const configBaseUrl of baseUrls)
+        for (const usePro of usePros)
+          for (const apiUrlOverride of overrides) {
+            const options = { apiKey, configBaseUrl, usePro, apiUrlOverride };
+            expect(resolveEndpointWithSource(options).url).toBe(
+              resolveEndpoint(options)
+            );
+          }
+  });
 });

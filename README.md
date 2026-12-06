@@ -1147,6 +1147,10 @@ deepl config list
 deepl config get cache.enabled
 # true
 
+# See which API endpoint requests will use, and why (no key printed, no request sent)
+deepl config get --resolved-endpoint --format text
+# https://api-free.deepl.com (key-suffix: the API key ends in :fx)
+
 # Set a value
 deepl config set defaults.targetLangs es,fr,de
 # ✓ Set defaults.targetLangs = es,fr,de
