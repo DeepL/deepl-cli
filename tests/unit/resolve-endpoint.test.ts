@@ -22,14 +22,17 @@ describe('isFreeKey', () => {
 describe('isStandardDeepLUrl', () => {
   it.each([
     ['pro bare', 'https://api.deepl.com'],
-    ['pro with path', 'https://api.deepl.com/v2/translate'],
+    ['pro with trailing slash', 'https://api.deepl.com/'],
     ['free bare', 'https://api-free.deepl.com'],
-    ['free with path', 'https://api-free.deepl.com/v3/voice'],
+    ['free with trailing slash', 'https://api-free.deepl.com/'],
     [
       'uppercase hostname (URL normalizes to lowercase)',
-      'https://API.DEEPL.COM/v2',
+      'https://API.DEEPL.COM',
     ],
-    ['explicit port 443 (stripped by URL parser)', 'https://api.deepl.com:443'],
+    [
+      'explicit port 443 (the same origin; URL drops the default port)',
+      'https://api.deepl.com:443',
+    ],
   ])('standard: %s → true', (_label, url) => {
     expect(isStandardDeepLUrl(url)).toBe(true);
   });
@@ -42,6 +45,18 @@ describe('isStandardDeepLUrl', () => {
     ['undefined', undefined],
     ['unparseable string', '://not-a-url'],
     ['subdomain spoof', 'https://api.deepl.com.evil.com'],
+    ['plain http on the standard host', 'http://api.deepl.com'],
+    ['non-default port', 'https://api.deepl.com:8443'],
+    ['non-default port and path', 'https://api.deepl.com:8443/x'],
+    ['path', 'https://api.deepl.com/v2'],
+    ['free with path', 'https://api-free.deepl.com/v3/voice'],
+    ['double trailing slash', 'https://api.deepl.com//'],
+    ['username', 'https://u@api.deepl.com'],
+    ['username and password', 'https://u:p@api-free.deepl.com'],
+    ['query', 'https://api.deepl.com?x=1'],
+    ['empty query', 'https://api.deepl.com/?'],
+    ['fragment', 'https://api.deepl.com#frag'],
+    ['empty fragment', 'https://api.deepl.com/#'],
   ])('non-standard: %s → false', (_label, url) => {
     expect(isStandardDeepLUrl(url)).toBe(false);
   });
@@ -51,7 +66,7 @@ describe('nonStandardEndpointWarning', () => {
   it.each([
     ['pro', PRO],
     ['free', FREE],
-    ['pro with path', 'https://api.deepl.com/v2/translate'],
+    ['pro with trailing slash', `${PRO}/`],
   ])('returns undefined for a standard endpoint: %s', (_label, url) => {
     expect(nonStandardEndpointWarning(url, { kind: 'flag' })).toBeUndefined();
   });
@@ -84,6 +99,34 @@ describe('nonStandardEndpointWarning', () => {
     expect(msg).not.toContain('/leak');
     expect(msg).not.toContain('SECRET');
     expect(msg).not.toContain('frag');
+  });
+
+  it.each([
+    ['a path', 'https://api.deepl.com/v2'],
+    ['userinfo', 'https://u:p@api.deepl.com'],
+    ['a query', 'https://api-free.deepl.com/?x=1'],
+    ['a fragment', 'https://api.deepl.com#frag'],
+  ])(
+    'warns for the standard host with %s, naming only the origin',
+    (_label, url) => {
+      const msg = nonStandardEndpointWarning(url, { kind: 'flag' });
+      expect(msg).toBeDefined();
+      expect(msg).toContain(new URL(url).origin);
+      expect(msg).toContain('--api-url');
+      expect(msg).not.toContain('which is not a DeepL API endpoint');
+      for (const part of ['/v2', 'u:p', '?x=1', '#frag']) {
+        expect(msg).not.toContain(part);
+      }
+    }
+  );
+
+  it('warns for the standard host on another port, naming the port', () => {
+    const msg = nonStandardEndpointWarning('https://api.deepl.com:8443/x', {
+      kind: 'flag',
+    });
+    expect(msg).toContain('https://api.deepl.com:8443');
+    expect(msg).toContain('which is not a DeepL API endpoint');
+    expect(msg).not.toContain('/x');
   });
 
   it('warns for a regional DeepL endpoint, which is not one of the two standard hosts', () => {
@@ -138,6 +181,11 @@ describe('resolveEndpoint', () => {
     ],
     ['P5: non-:fx key defaults to pro', { apiKey: 'k-pro' }, PRO],
     [
+      'P3: :fx key → free when config is standard with a trailing slash',
+      { apiKey: 'k:fx', configBaseUrl: 'https://api.deepl.com/' },
+      FREE,
+    ],
+    [
       'P5: standard config URL is ignored (treated as default)',
       { apiKey: 'k-pro', configBaseUrl: 'https://api.deepl.com', usePro: true },
       PRO,
@@ -145,4 +193,22 @@ describe('resolveEndpoint', () => {
   ])('%s', (_label, options, expected) => {
     expect(resolveEndpoint(options)).toBe(expected);
   });
+
+  // Routing still keys off the hostname: a config baseUrl on a standard host
+  // never overrides key-suffix routing, whatever port, path or userinfo it adds.
+  it.each([
+    ['path', 'https://api.deepl.com/v2'],
+    ['port', 'https://api.deepl.com:8443'],
+    ['userinfo', 'https://u@api-free.deepl.com'],
+    ['query', 'https://api.deepl.com/?x=1'],
+  ])(
+    'routes by key when config baseUrl is a standard host with a %s',
+    (_label, configBaseUrl) => {
+      expect(resolveEndpoint({ apiKey: 'k:fx', configBaseUrl })).toBe(FREE);
+      expect(resolveEndpoint({ apiKey: 'k-pro', configBaseUrl })).toBe(PRO);
+      expect(
+        resolveEndpoint({ apiKey: 'k-pro', configBaseUrl, usePro: false })
+      ).toBe(FREE);
+    }
+  );
 });

@@ -12,14 +12,37 @@ export function isFreeKey(apiKey: string): boolean {
   return apiKey.endsWith(':fx');
 }
 
+const STANDARD_ORIGINS: ReadonlySet<string> = new Set([
+  PRO_API_URL,
+  FREE_API_URL,
+]);
+
 /**
- * Returns true only for the two standard DeepL API hostnames
- * (api.deepl.com and api-free.deepl.com). Any other URL —
- * including localhost, 127.0.0.1, regional endpoints like
- * api-jp.deepl.com, or custom proxies — returns false.
+ * Returns true only for exactly https://api.deepl.com or
+ * https://api-free.deepl.com, optionally with a trailing slash.
+ *
+ * The comparison runs on the WHATWG-normalized href, so an uppercase host or an
+ * explicit :443 (the same origin) still count. Any other port, a path, userinfo,
+ * a query or a fragment, even an empty `?` or `#`, makes the URL non-standard,
+ * as does any other host: localhost, regional endpoints like api-jp.deepl.com,
+ * custom proxies.
  */
 export function isStandardDeepLUrl(url?: string): boolean {
   if (!url) return false;
+  try {
+    const { href } = new URL(url);
+    return href.endsWith('/') && STANDARD_ORIGINS.has(href.slice(0, -1));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * True when the URL's hostname is one of the two standard DeepL API hosts,
+ * whatever its scheme, port, path or userinfo. resolveEndpoint routes on this:
+ * a config baseUrl on a standard host defers to key-suffix routing.
+ */
+function hasStandardDeepLHostname(url: string): boolean {
   try {
     const { hostname } = new URL(url);
     return hostname === 'api.deepl.com' || hostname === 'api-free.deepl.com';
@@ -64,6 +87,14 @@ export function nonStandardEndpointWarning(
       ? 'set by --api-url'
       : `set by api.baseUrl in ${sanitizeForTerminal(source.path)}`;
 
+  if (STANDARD_ORIGINS.has(origin)) {
+    return (
+      `Warning: sending your DeepL API key to ${origin} through a modified URL ` +
+      `(${attribution}). The standard endpoints are ${PRO_API_URL} and ` +
+      `${FREE_API_URL}, with no port, path, credentials, query or fragment.`
+    );
+  }
+
   return (
     `Warning: sending your DeepL API key to ${sanitizeForTerminal(origin)}, ` +
     `which is not a DeepL API endpoint (${attribution}). ` +
@@ -76,7 +107,7 @@ export function nonStandardEndpointWarning(
  *
  * Priority:
  *   1. --api-url CLI flag (apiUrlOverride)
- *   2. Custom config baseUrl (any non-standard hostname)
+ *   2. Custom config baseUrl (any hostname other than the two standard ones)
  *   3. Key suffix: :fx → free endpoint
  *   4. usePro === false → free endpoint
  *   5. Default → pro endpoint
@@ -88,7 +119,7 @@ export function resolveEndpoint(options: ResolveEndpointOptions): string {
     return apiUrlOverride;
   }
 
-  if (configBaseUrl && !isStandardDeepLUrl(configBaseUrl)) {
+  if (configBaseUrl && !hasStandardDeepLHostname(configBaseUrl)) {
     return configBaseUrl;
   }
 
