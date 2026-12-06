@@ -49,7 +49,7 @@ Options that work with all commands:
 
 ```bash
 --version, -V       Show version number
---help              Show help message
+--help, -h          Show help message
 --quiet, -q         Suppress all non-essential output (errors and results only)
 --verbose, -v       Show extra information (source language, timing, cache status)
 --config, -c FILE   Use alternate configuration file
@@ -717,8 +717,8 @@ Improve text with DeepL Write API (grammar, style, tone enhancement).
 #### Synopsis
 
 ```bash
-deepl write [OPTIONS] TEXT
-deepl w [OPTIONS] TEXT        # alias
+deepl write [OPTIONS] [TEXT]
+deepl w [OPTIONS] [TEXT]        # alias
 ```
 
 #### Description
@@ -959,8 +959,8 @@ Correct spelling and grammar with the DeepL Write API, without rewording.
 #### Synopsis
 
 ```bash
-deepl correct [OPTIONS] TEXT
-deepl c [OPTIONS] TEXT        # alias
+deepl correct [OPTIONS] [TEXT]
+deepl c [OPTIONS] [TEXT]        # alias
 ```
 
 #### Description
@@ -1077,7 +1077,7 @@ deepl voice [options] <file>
 | ------------------------------- | ----- | ---------------------------------------------------------------------------------------------- | --------- |
 | `--to <languages>`              | `-t`  | Target language(s), comma-separated, max 5 (required)                                          | -         |
 | `--from <language>`             | `-f`  | Source language (auto-detect if not specified)                                                 | auto      |
-| `--formality <level>`           |       | Formality level: `default`, `formal`, `more`, `informal`, `less`, `prefer_more`, `prefer_less` | `default` |
+| `--formality <level>`           |       | Formality level: `default`, `formal`, `more`, `informal`, `less`, `prefer_more`, `prefer_less` | -         |
 | `--glossary <name-or-id>`       |       | Use glossary by name or ID (single glossary; not repeatable)                                    | -         |
 | `--content-type <type>`         |       | Audio content type (auto-detected from file extension)                                         | auto      |
 | `--chunk-size <bytes>`          |       | Audio chunk size in bytes                                                                      | `6400`    |
@@ -1293,7 +1293,7 @@ Scan, translate, and sync i18n resource files. The sync engine reads `.deepl-syn
 
 **Behavior:**
 
-- Reads configuration from `.deepl-sync.yaml` in the current directory
+- Reads configuration from `.deepl-sync.yaml` in the current directory, or the nearest parent directory that has one (the search stops at the repository root)
 - Tracks translation state in `.deepl-sync.lock` for incremental sync
 - Preserves format-specific structure (indentation, comments, metadata)
 - Displays per-locale progress as each translation completes
@@ -1433,8 +1433,8 @@ Show translation coverage for all target locales.
   "ok": false,
   "error": {
     "code": "ConfigError",
-    "message": ".deepl-sync.yaml not found in current directory or any parent",
-    "suggestion": "Run `deepl sync init` to create one."
+    "message": "No .deepl-sync.yaml found in /path/to/project or any parent directory",
+    "suggestion": "Run 'deepl sync init' to create one, or create .deepl-sync.yaml manually."
   },
   "exitCode": 7
 }
@@ -1747,7 +1747,7 @@ No other fields appear in the output. Fields not listed above are internal and m
 #### Notes
 
 - The `--frozen` flag makes no API calls. It compares the lockfile against source files, and each target file against what the lockfile claims about it, and exits with code 10 if any translations are missing, outdated, or recorded as translated while absent from the target file. This is the recommended mode for CI/CD pipelines.
-- The `--dry-run` flag makes no API calls and writes nothing — no target file, no lockfile, no backup. It still requires an API key, though: the client is constructed before the run decides it has nothing to send, so `deepl sync --dry-run` without a key exits 2. It reads each target file the lockfile claims translations for, so its estimate covers the same work the real run does: keys the lockfile calls translated that the target file no longer holds are **included** (the run re-translates and re-bills them, and `unwrittenKeys` reports the count), and a locale whose target file is on disk and unreadable is **excluded** and named in a warning, because the run refuses that locale, bills nothing for it and exits 12. Reading the target files is what makes the estimate faithful and is the flag's main cost: measured on a 20,000-key, 6-locale project (2.83 MiB source, 17.3 MiB of target files, 24 MiB lockfile), `--dry-run` takes 0.75 s against 0.44 s without the read, alongside 0.77 s for `sync status` and 0.79 s for `sync --frozen`. The read is skipped entirely for a locale the lockfile claims nothing for, so a project mid-first-sync pays nothing.
+- The `--dry-run` flag makes no API calls and writes nothing — no target file, no lockfile, no backup. It still requires an API key, though: the client is constructed before the run decides it has nothing to send, so `deepl sync --dry-run` without a key exits 2. It reads each target file the lockfile claims translations for, so its estimate covers the same work the real run does: keys the lockfile calls translated that the target file no longer holds are **included** (the run re-translates and re-bills them, and the text report states the count), and a locale whose target file is on disk and unreadable is **excluded** and named in a warning, because the run refuses that locale, bills nothing for it and exits 12. Reading the target files is what makes the estimate faithful and is the flag's main cost: measured on a 20,000-key, 6-locale project (2.83 MiB source, 17.3 MiB of target files, 24 MiB lockfile), `--dry-run` takes 0.75 s against 0.44 s without the read, alongside 0.77 s for `sync status` and 0.79 s for `sync --frozen`. The read is skipped entirely for a locale the lockfile claims nothing for, so a project mid-first-sync pays nothing.
 - The `sync.max_characters` cost cap quotes from the same estimate as `--dry-run`, so a run the preview prices above the cap is a run the cap refuses. That costs one pass over the target files before the cap decides: on the fixture above, a translating run took 1.54 s with no cap configured and 1.91 s with one. The cap is unaffected for projects that do not set it.
 - The lockfile (`.deepl-sync.lock`) should be committed to version control. It enables incremental sync by tracking content hashes.
 - The `push` and `pull` subcommands require a TMS that implements the REST contract documented in [docs/SYNC.md](./SYNC.md#tms-rest-contract). All other commands work with the standard DeepL Translation API.
@@ -2008,7 +2008,7 @@ deepl glossary delete tech-terms --dry-run
 
 ##### `entries <name-or-id> [--target-lang <lang>]`
 
-Get glossary entries in TSV format (suitable for backup or editing).
+List glossary entries, one `source → target` pair per line (`--format json` for machine-readable output).
 
 **Arguments:**
 
@@ -2028,7 +2028,7 @@ Get glossary entries in TSV format (suitable for backup or editing).
 
 ```bash
 # Single-target glossary (no --target-lang needed)
-deepl glossary entries tech-terms > backup.tsv
+deepl glossary entries tech-terms --format json > backup.json
 
 # View entries
 deepl glossary entries tech-terms
@@ -2483,7 +2483,7 @@ deepl config set defaults.formality more
 
 ##### `reset`
 
-Reset configuration to defaults (keeps API key).
+Reset configuration to defaults. This deletes the config file, including a stored API key.
 
 **Options:**
 
@@ -3389,10 +3389,18 @@ export NO_COLOR=1
 
 ### `FORCE_COLOR`
 
-Force colored output even when the terminal doesn't appear to support it. Note: `NO_COLOR` takes priority if both are set. Useful in CI environments.
+Force colored output even when the terminal doesn't appear to support it. Note: `NO_COLOR` takes priority if both are set. Useful in CI environments. `FORCE_COLOR=0` or `FORCE_COLOR=false` disables color instead; an empty value is ignored.
 
 ```bash
 export FORCE_COLOR=1
+```
+
+### `CI`
+
+When `CI` is `true`, `deepl sync --force` without `--yes` exits 6 instead of waiting for a confirmation that cannot be given.
+
+```bash
+CI=true deepl sync --force --yes
 ```
 
 ### `TERM`
@@ -3452,7 +3460,7 @@ Every `deepl` command returns a specific exit code so CI/CD pipelines and shell 
 Exit codes come from three paths:
 
 1. **Typed errors** thrown in services, API clients, and commands subclass `DeepLCLIError`, each carrying a fixed `exitCode`. The CLI's top-level `handleError` uses that value directly.
-2. **HTTP responses** from the DeepL API are mapped to typed errors inside the HTTP client (401 → `AuthError`, 429 → `RateLimitError`, 456 → `QuotaError`, 503 → `NetworkError`).
+2. **HTTP responses** from the DeepL API are mapped to typed errors inside the HTTP client (401/403 → `AuthError`, 429 → `RateLimitError`, 456 → `QuotaError`, 503 and other 5xx → `NetworkError`).
 3. **Untyped errors** (plain `Error` instances that escape service boundaries) are classified by message against a curated list of substrings. When nothing matches, the CLI returns `1` (general error).
 
 Retryable codes are `3` (rate limit) and `5` (network); everything else should be treated as fatal by calling scripts.
@@ -3466,7 +3474,7 @@ Retryable codes are `3` (rate limit) and `5` (network); everything else should b
 | 2    | AuthError      | Authentication failed or API key missing                       | No        |
 | 3    | RateLimitError | Rate limit exceeded (HTTP 429)                                 | Yes       |
 | 4    | QuotaError     | Monthly character quota exhausted (HTTP 456)                   | No        |
-| 5    | NetworkError   | Connection timeout, refused, reset, truncated response body, or 503 Service Unavailable | Yes       |
+| 5    | NetworkError   | Connection timeout, refused, reset, truncated response body, or a 5xx server error     | Yes       |
 | 6    | InvalidInput   | Missing or malformed arguments, unsupported format             | No        |
 | 7    | ConfigError    | Configuration file or value invalid                            | No        |
 | 8    | CheckFailed    | A check-style command found actionable issues                  | No        |
@@ -3531,7 +3539,7 @@ User-supplied input was rejected by client-side validation before any API call. 
 - `write`: empty text, `--style` and `--tone` used together, `--fix` without a file path, unsupported language for the Write API
 - `voice`: unsupported target or source language code, unsupported `--content-type`, more than 5 target languages. A plan that does not include the Voice API is exit 9, not 6 — see [9 — VoiceError](#9--voiceerror)
 - `glossary`: missing name/entries, entry not found on delete
-- `sync`: `--frozen` combined with `--force`, `--watch` combined with `--force`, `--force` without `--yes` anywhere the confirmation prompt cannot be shown (piped stdin, cron, a git hook, `--no-input`, `CI=true`), missing `.deepl-sync.yaml` (before `ConfigError` hands off)
+- `sync`: `--frozen` combined with `--force`, `--watch` combined with `--force`, `--force` without `--yes` anywhere the confirmation prompt cannot be shown (piped stdin, cron, a git hook, `--no-input`, `CI=true`)
 - `hooks`, `watch`, `detect`, `admin`, `init`, `completion`, `cache`: argument parsing, unknown subcommand, bad path, bad size
 
 Remediation: re-read the command's `--help` and the relevant section of this API reference.
@@ -3541,9 +3549,7 @@ Remediation: re-read the command's `--help` and the relevant section of this API
 The configuration file or a configuration value is invalid. Emitted by:
 
 - `deepl config set` with a key that is not in the schema, or a value that fails validation (invalid language code, invalid formality, invalid output format, non-positive cache size, non-HTTPS `baseUrl`, path-traversal attempts)
-- `deepl config get` with a malformed key
-- Any command that loads the config file when the file fails to parse, is missing a required field, or specifies an unsupported version
-- `sync` when `.deepl-sync.yaml` is missing required fields, has invalid locales, or declares an unsupported version
+- `sync` when no `.deepl-sync.yaml` is found in the current directory or any parent, or when it is missing required fields, has invalid locales, or declares an unsupported version
 - `sync push` / `sync pull` when the remote TMS returns 401/403 (surfaced as `ConfigError` with a hint to check `TMS_API_KEY` / `TMS_TOKEN` and the relevant YAML fields)
 - `sync push` / `sync pull` when `.deepl-sync.yaml` names a `tms.server` hostname that is not in `tms.allowedServers` and the approval prompt is unavailable (`--no-input`, non-TTY) or declined
 - `glossary` when a named glossary cannot be resolved
