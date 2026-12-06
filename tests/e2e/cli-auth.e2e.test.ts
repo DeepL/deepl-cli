@@ -3,14 +3,27 @@
  * Tests the `deepl auth` command end-to-end
  */
 
-import { createTestConfigDir, makeNodeRunCLI } from '../helpers';
+import {
+  createTestConfigDir,
+  makeNodeRunCLI,
+  startMockDeepLServer,
+  writeBaseUrlConfig,
+  type MockDeepLServer,
+} from '../helpers';
 
 describe('Auth Command E2E', () => {
   const testConfig = createTestConfigDir('e2e-auth');
   const { runCLI, runCLIAll, runCLIExpectError, runCLIWithStdin } =
     makeNodeRunCLI(testConfig.path, { excludeApiKey: true });
+  let server: MockDeepLServer;
+
+  beforeAll(async () => {
+    server = await startMockDeepLServer({ rejectAuth: true });
+    writeBaseUrlConfig(testConfig.path, server.baseUrl);
+  });
 
   afterAll(() => {
+    server?.stop();
     testConfig.cleanup();
   });
 
@@ -79,8 +92,9 @@ describe('Auth Command E2E', () => {
         'invalid-key-123\n'
       );
 
-      expect(result.status).toBeGreaterThan(0);
+      expect(result.status).toBe(2);
       expect(result.output).toContain('Authentication failed');
+      expect(runCLI('auth show')).toContain('No API key set');
     });
 
     it('refuses a key passed as an argument without echoing it', () => {

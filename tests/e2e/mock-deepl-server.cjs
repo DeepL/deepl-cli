@@ -12,12 +12,17 @@
  *   GET  /__inspect                                  -> return captured requests + pushed store
  *   POST /__configure                                -> set response overrides for TMS routes
  *
- * Usage: node tests/e2e/mock-deepl-server.cjs
+ * Usage: node tests/e2e/mock-deepl-server.cjs [--reject-auth]
  * Prints PORT=<number> to stdout on startup.
+ *
+ * With --reject-auth, every DeepL API route answers 403 with the body the live
+ * API returns for an invalid key; the control plane and TMS routes are unaffected.
  */
 
 /* eslint-disable @typescript-eslint/no-var-requires */
 const http = require('http');
+
+var rejectAuth = process.argv.includes('--reject-auth');
 
 // TMS state captured for tests to inspect
 var tmsState = {
@@ -139,6 +144,16 @@ function handleRequest(req, res, body) {
 
     res.writeHead(404);
     res.end(JSON.stringify({ error: 'tms route not found', url: url }));
+    return;
+  }
+
+  if (rejectAuth) {
+    res.writeHead(403);
+    res.end(
+      JSON.stringify({
+        message: 'Authentication failed, provided API key is invalid.',
+      })
+    );
     return;
   }
 

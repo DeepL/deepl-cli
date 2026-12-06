@@ -6,13 +6,26 @@
  * Full API integration is tested separately in integration tests.
  */
 
-import { createTestConfigDir, makeNodeRunCLI } from '../helpers';
+import {
+  createTestConfigDir,
+  makeNodeRunCLI,
+  startMockDeepLServer,
+  writeBaseUrlConfig,
+  type MockDeepLServer,
+} from '../helpers';
 
 describe('Usage Command E2E', () => {
   const testConfig = createTestConfigDir('e2e-usage');
   const { runCLI, runCLIExpectError } = makeNodeRunCLI(testConfig.path);
+  let server: MockDeepLServer;
+
+  beforeAll(async () => {
+    server = await startMockDeepLServer({ rejectAuth: true });
+    writeBaseUrlConfig(testConfig.path, server.baseUrl);
+  });
 
   afterAll(() => {
+    server?.stop();
     testConfig.cleanup();
   });
 
@@ -59,9 +72,8 @@ describe('Usage Command E2E', () => {
     it('should show error for invalid API key format', () => {
       const result = runCLIExpectError('usage', { apiKey: 'invalid-key' });
 
-      expect(result.status).toBeGreaterThan(0);
-      // Should fail during API call or validation
-      expect(result.output).toMatch(/error|invalid|api/i);
+      expect(result.status).toBe(2);
+      expect(result.output).toContain('Authentication failed');
     });
 
     it('should not accept unexpected arguments', () => {
@@ -95,20 +107,18 @@ describe('Usage Command E2E', () => {
         apiKey: 'invalid-api-key-format',
       });
 
-      expect(result.status).toBeGreaterThan(0);
-      // Should show meaningful error message
-      expect(result.output).toMatch(/error|authentication|invalid/i);
+      expect(result.status).toBe(2);
+      expect(result.output).toContain('Authentication failed');
     });
   });
 
   describe('usage command behavior', () => {
     it('should accept valid API key format', () => {
-      // Test with valid format but fake key (will fail at API call)
+      // A well-formed key gets past local validation; the API refuses it.
       const result = runCLIExpectError('usage', { apiKey: 'test-key-123:fx' });
 
-      expect(result.status).toBeGreaterThan(0);
-      // Should fail at API call, not at validation
-      expect(result.output).toMatch(/authentication|invalid.*key|403|error/i);
+      expect(result.status).toBe(2);
+      expect(result.output).toContain('Authentication failed');
     });
   });
 });

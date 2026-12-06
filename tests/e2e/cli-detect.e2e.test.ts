@@ -3,13 +3,26 @@
  * Tests the `deepl detect` command end-to-end
  */
 
-import { createTestConfigDir, makeNodeRunCLI } from '../helpers';
+import {
+  createTestConfigDir,
+  makeNodeRunCLI,
+  startMockDeepLServer,
+  writeBaseUrlConfig,
+  type MockDeepLServer,
+} from '../helpers';
 
 describe('Detect Command E2E', () => {
   const testConfig = createTestConfigDir('e2e-detect');
   const { runCLI, runCLIExpectError } = makeNodeRunCLI(testConfig.path);
+  let server: MockDeepLServer;
+
+  beforeAll(async () => {
+    server = await startMockDeepLServer({ rejectAuth: true });
+    writeBaseUrlConfig(testConfig.path, server.baseUrl);
+  });
 
   afterAll(() => {
+    server?.stop();
     testConfig.cleanup();
   });
 
@@ -60,8 +73,8 @@ describe('Detect Command E2E', () => {
         apiKey: 'invalid-key-123:fx',
       });
 
-      expect(result.status).toBeGreaterThan(0);
-      expect(result.output).toMatch(/error|authentication|invalid|api/i);
+      expect(result.status).toBe(2);
+      expect(result.output).toContain('Authentication failed');
     });
   });
 

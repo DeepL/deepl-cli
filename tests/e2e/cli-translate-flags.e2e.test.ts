@@ -290,14 +290,17 @@ describe('Translate CLI flags E2E', () => {
     });
 
     it('should accept https:// URLs', () => {
-      expect.assertions(1);
+      expect.assertions(2);
       try {
+        // Nothing listens on port 9, so the request fails at connect time,
+        // after the URL check has let it through.
         runCLIWithKey(
-          'deepl translate "Hello" --to es --api-url https://api-free.deepl.com/v2'
+          'deepl --max-retries 0 translate "Hello" --to es --api-url https://127.0.0.1:9/v2'
         );
       } catch (error: any) {
         const output = error.stderr ?? error.stdout;
         expect(output).not.toMatch(/Insecure HTTP URL rejected/i);
+        expect(output).toMatch(/ECONNREFUSED/);
       }
     });
 

@@ -8,7 +8,14 @@
 import { execSync } from 'child_process';
 import * as path from 'path';
 import * as fs from 'fs';
-import { createTestConfigDir, createTestDir, makeNodeRunCLI } from '../helpers';
+import {
+  createTestConfigDir,
+  createTestDir,
+  makeNodeRunCLI,
+  startMockDeepLServer,
+  writeBaseUrlConfig,
+  type MockDeepLServer,
+} from '../helpers';
 
 describe('CLI Stdin/Stdout E2E', () => {
   const CLI_PATH = path.join(process.cwd(), 'dist/cli/index.js');
@@ -19,8 +26,15 @@ describe('CLI Stdin/Stdout E2E', () => {
   const { runCLIExpectError, runCLIWithStdin } = makeNodeRunCLI(
     testConfig.path
   );
+  let server: MockDeepLServer;
+
+  beforeAll(async () => {
+    server = await startMockDeepLServer({ rejectAuth: true });
+    writeBaseUrlConfig(testConfigDir, server.baseUrl);
+  });
 
   afterAll(() => {
+    server?.stop();
     testConfig.cleanup();
     testFiles.cleanup();
   });
@@ -34,6 +48,7 @@ describe('CLI Stdin/Stdout E2E', () => {
 
       expect(result.status).toBeGreaterThan(0);
       // Should fail at API call, not stdin reading
+      expect(result.output).toContain('Authentication failed');
       expect(result.output).not.toMatch(/cannot read stdin|stdin.*error/i);
     });
 
@@ -55,6 +70,7 @@ describe('CLI Stdin/Stdout E2E', () => {
 
       expect(result.status).toBeGreaterThan(0);
       // Should accept multiline input
+      expect(result.output).toContain('Authentication failed');
       expect(result.output).not.toMatch(/invalid.*input.*format/i);
     });
   });
@@ -178,6 +194,7 @@ describe('CLI Stdin/Stdout E2E', () => {
 
       // Should accept piped input
       expect(result.status).toBeGreaterThan(0); // Will fail at API call
+      expect(result.output).toContain('Authentication failed');
       expect(result.output).not.toMatch(/cannot.*read.*input/i);
     });
   });

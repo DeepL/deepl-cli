@@ -8,15 +8,29 @@
 
 import * as path from 'path';
 import * as fs from 'fs';
-import { createTestConfigDir, createTestDir, makeNodeRunCLI } from '../helpers';
+import {
+  createTestConfigDir,
+  createTestDir,
+  makeNodeRunCLI,
+  startMockDeepLServer,
+  writeBaseUrlConfig,
+  type MockDeepLServer,
+} from '../helpers';
 
 describe('Document Translation E2E', () => {
   const testConfig = createTestConfigDir('e2e-doc');
   const testFiles = createTestDir('doc-test');
   const testDir = testFiles.path;
   const helpers = makeNodeRunCLI(testConfig.path);
+  let server: MockDeepLServer;
+
+  beforeAll(async () => {
+    server = await startMockDeepLServer({ rejectAuth: true });
+    writeBaseUrlConfig(testConfig.path, server.baseUrl);
+  });
 
   afterAll(() => {
+    server?.stop();
     testConfig.cleanup();
     testFiles.cleanup();
   });
@@ -188,13 +202,10 @@ describe('Document Translation E2E', () => {
     });
 
     it('should handle non-existent file error', () => {
-      // Note: CLI validates API key before file existence, so expect auth error or file error.
-      // The subprocess bypasses nock and hits the real DeepL Free API with
-      // the shared `test-key:fx` fixture key; depending on the server's
-      // current state for that key the failure class can be 401 (auth),
-      // 404/ENOENT (local file check), or 429 (rate limit). All three
-      // satisfy the intent of this test — the CLI exits with an error
-      // rather than crashing or silently succeeding.
+      // A missing path is not recognised as a document, so the CLI sends it
+      // to the API as text and fails on the mock's auth rejection. Either
+      // that or a local file error satisfies this test: the CLI exits with an
+      // error rather than crashing or silently succeeding.
       const result = runCLIExpectError(
         'translate /nonexistent/file.pdf --to es',
         'test-key:fx'
@@ -202,7 +213,7 @@ describe('Document Translation E2E', () => {
 
       expect(result.status).toBeGreaterThan(0);
       expect(result.output).toMatch(
-        /authentication|invalid.*key|file not found|does not exist|enoent|rate.?limit|too many requests|Document translation failed/i
+        /authentication|invalid.*key|file not found|does not exist|enoent/i
       );
     });
 

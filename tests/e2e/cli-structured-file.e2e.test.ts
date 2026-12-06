@@ -5,7 +5,14 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
-import { createTestConfigDir, createTestDir, makeRunCLI } from '../helpers';
+import {
+  createTestConfigDir,
+  createTestDir,
+  makeRunCLI,
+  startMockDeepLServer,
+  writeBaseUrlConfig,
+  type MockDeepLServer,
+} from '../helpers';
 
 describe('Structured File Translation E2E', () => {
   const testConfig = createTestConfigDir('structured-e2e-config');
@@ -14,29 +21,34 @@ describe('Structured File Translation E2E', () => {
   const { runCLI, runCLIAll, runCLIExpectError } = makeRunCLI(testConfig.path, {
     apiKey: 'fake-key-for-e2e',
   });
+  let server: MockDeepLServer;
+
+  beforeAll(async () => {
+    server = await startMockDeepLServer();
+    writeBaseUrlConfig(testConfig.path, server.baseUrl);
+  });
 
   afterAll(() => {
+    server?.stop();
     testFiles.cleanup();
     testConfig.cleanup();
   });
 
   describe('JSON file support', () => {
     it('should accept JSON file input without "unsupported file type" error', () => {
-      expect.assertions(1);
       const inputPath = path.join(testDir, 'test.json');
       const outputPath = path.join(testDir, 'test-es.json');
 
       fs.writeFileSync(inputPath, JSON.stringify({ key: 'Hello' }, null, 2));
 
-      try {
-        runCLI(
-          `deepl translate "${inputPath}" --to es --output "${outputPath}"`
-        );
-      } catch (error: any) {
-        const output = error.stderr ?? error.stdout ?? '';
-        // Should NOT fail with "Unsupported file type"
-        expect(output).not.toContain('Unsupported file type');
-      }
+      const output = runCLIAll(
+        `deepl translate "${inputPath}" --to es --output "${outputPath}"`
+      );
+
+      expect(output).not.toContain('Unsupported file type');
+      expect(JSON.parse(fs.readFileSync(outputPath, 'utf-8'))).toEqual({
+        key: 'Hola',
+      });
     });
 
     it('should translate empty JSON object without API call', () => {
@@ -122,37 +134,31 @@ describe('Structured File Translation E2E', () => {
 
   describe('YAML file support', () => {
     it('should accept YAML file input without "unsupported file type" error', () => {
-      expect.assertions(1);
       const inputPath = path.join(testDir, 'test.yaml');
       const outputPath = path.join(testDir, 'test-es.yaml');
 
       fs.writeFileSync(inputPath, 'key: Hello\n');
 
-      try {
-        runCLI(
-          `deepl translate "${inputPath}" --to es --output "${outputPath}"`
-        );
-      } catch (error: any) {
-        const output = error.stderr ?? error.stdout ?? '';
-        expect(output).not.toContain('Unsupported file type');
-      }
+      const output = runCLIAll(
+        `deepl translate "${inputPath}" --to es --output "${outputPath}"`
+      );
+
+      expect(output).not.toContain('Unsupported file type');
+      expect(fs.readFileSync(outputPath, 'utf-8')).toBe('key: Hola\n');
     });
 
     it('should accept .yml file input without "unsupported file type" error', () => {
-      expect.assertions(1);
       const inputPath = path.join(testDir, 'test.yml');
       const outputPath = path.join(testDir, 'test-es.yml');
 
       fs.writeFileSync(inputPath, 'key: Hello\n');
 
-      try {
-        runCLI(
-          `deepl translate "${inputPath}" --to es --output "${outputPath}"`
-        );
-      } catch (error: any) {
-        const output = error.stderr ?? error.stdout ?? '';
-        expect(output).not.toContain('Unsupported file type');
-      }
+      const output = runCLIAll(
+        `deepl translate "${inputPath}" --to es --output "${outputPath}"`
+      );
+
+      expect(output).not.toContain('Unsupported file type');
+      expect(fs.readFileSync(outputPath, 'utf-8')).toBe('key: Hola\n');
     });
 
     it('should reject empty YAML file with clear error', () => {
@@ -282,9 +288,9 @@ describe('Structured File Translation E2E', () => {
           (error as { stdout?: Buffer | string }).stdout?.toString() ?? '';
       }
 
-      // Both files fail here — big.json on the ceiling, small.json because the
-      // e2e key reaches no API — so the assertion is about which reason is
-      // reported for which file, not about the exit code.
+      // big.json fails on the ceiling while small.json translates through the
+      // mock, so the assertion is about which reason is reported for which
+      // file, not about the exit code.
       expect(output).toMatch(/big\.json: big\.json is 1[0-9.]+ MiB/);
       expect(output).not.toMatch(/small\.json: small\.json is/);
 

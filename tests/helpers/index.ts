@@ -9,6 +9,13 @@ export {
 } from './run-cli';
 
 export {
+  startMockDeepLServer,
+  writeBaseUrlConfig,
+  type MockDeepLServer,
+  type MockDeepLServerOptions,
+} from './mock-deepl-server';
+
+export {
   setupDeepLNock,
   mockTranslateResponse,
   mockTranslateError,
