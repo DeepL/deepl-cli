@@ -13,7 +13,7 @@ Common issues and solutions when using the DeepL CLI.
 - [Voice API Errors (Exit Code 9)](#voice-api-errors-exit-code-9)
 - [Write API Issues](#write-api-issues)
 - [Configuration Errors (Exit Code 7)](#configuration-errors-exit-code-7)
-  - ["Another sync is already running" (Exit Code 7)](#another-sync-is-already-running-exit-code-7)
+  - ["Another `deepl sync` process is running in this directory" (Exit Code 7)](#another-deepl-sync-process-is-running-in-this-directory-exit-code-7)
 - [Input Validation Errors (Exit Code 6)](#input-validation-errors-exit-code-6)
 - [Cache Issues](#cache-issues)
 - [Document Translation Issues](#document-translation-issues)
@@ -326,9 +326,9 @@ Supported formats: `audio/ogg`, `audio/webm`, `audio/flac`, `audio/mpeg`, `audio
 
 ## Configuration Errors (Exit Code 7)
 
-### "Configuration error: invalid config file"
+### "Failed to load config, using defaults: …"
 
-**Cause:** The config file is corrupted or has invalid JSON.
+**Cause:** The config file is corrupted, is not valid JSON, or holds a value that fails validation. This is a warning, not exit 7: the command carries on with the default configuration, so every stored setting is ignored for the run, the stored API key included (`DEEPL_API_KEY` still applies). Exit 7 comes from `deepl config set` rejecting a key or value, and from `.deepl-sync.yaml` problems.
 
 The config file location depends on your setup (see [Configuration Paths](../README.md#configuration-paths)):
 
@@ -362,7 +362,7 @@ The config file location depends on your setup (see [Configuration Paths](../REA
    export DEEPL_CONFIG_DIR=/path/to/config
    ```
 
-### "Another sync is already running" (Exit Code 7)
+### "Another `deepl sync` process is running in this directory" (Exit Code 7)
 
 **Cause:** `deepl sync`, `deepl sync pull` and `deepl sync resolve` take a per-project lock by writing `.deepl-sync.lock.pidfile`. A second invocation that finds a pidfile naming a live PID exits 7 rather than letting two runs overwrite each other's target files and lockfile.
 
@@ -539,12 +539,14 @@ esac
 | `DEEPL_CONFIG_DIR` | Override config and cache directory                  |
 | `XDG_CONFIG_HOME`  | Override XDG config base (default: `~/.config`)      |
 | `XDG_CACHE_HOME`   | Override XDG cache base (default: `~/.cache`)        |
-| `HTTP_PROXY`       | HTTP proxy URL                                       |
-| `HTTPS_PROXY`      | HTTPS proxy URL (takes precedence over `HTTP_PROXY`) |
+| `HTTP_PROXY`       | HTTP proxy URL (lowercase `http_proxy` also read)    |
+| `HTTPS_PROXY`      | HTTPS proxy URL (takes precedence over `HTTP_PROXY`; lowercase `https_proxy` also read) |
+| `NO_PROXY`         | Hosts that bypass the proxy (lowercase `no_proxy` also read) |
 | `TMS_API_KEY`      | API key for the configured TMS server (`sync push`/`pull`) |
 | `TMS_TOKEN`        | Alternative auth token for the configured TMS server |
 | `NO_COLOR`         | Disable colored output when set to any value         |
-| `FORCE_COLOR`      | Force colored output (`NO_COLOR` wins if both are set) |
+| `FORCE_COLOR`      | Force colored output (`NO_COLOR` wins if both are set); `0` or `false` disables color |
+| `CI`               | `CI=true` makes `deepl sync --force` without `--yes` exit 6 |
 | `TERM`             | `TERM=dumb` disables colored output and progress spinners |
 
 ---
