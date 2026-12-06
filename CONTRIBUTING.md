@@ -10,6 +10,14 @@ abusive, harassing, or otherwise unacceptable behavior may be reported by
 contacting [open-source@deepl.com](mailto:open-source@deepl.com) and/or a
 project maintainer.
 
+## Where the Project Lives
+
+Development happens in DeepL's internal GitLab repository.
+[github.com/DeepL/deepl-cli](https://github.com/DeepL/deepl-cli) is an automated
+mirror of it. You can open issues and pull requests on GitHub; maintainers bring
+an accepted pull request into a GitLab merge request, and it reaches GitHub
+through the mirror once merged.
+
 ## Prerequisites
 
 - **Node.js** >= 24.15.0 (the release where `node:sqlite` stopped being experimental)
@@ -52,7 +60,7 @@ chmod +x .git/hooks/pre-commit
 
 A partially staged file is reported and skipped rather than reformatted, because
 re-adding it would stage the hunks you deliberately left out. Run
-`npm run format` yourself in that case.
+`npm run format:fix` yourself in that case.
 
 ## Development Workflow
 
@@ -169,7 +177,9 @@ Use [Conventional Commits](https://www.conventionalcommits.org/):
 | `refactor` | Code change that neither fixes a bug nor adds a feature |
 | `test` | Adding or updating tests |
 | `docs` | Documentation only |
-| `chore` | Maintenance (deps, config, CI) |
+| `chore` | Maintenance (deps, config) |
+| `ci` | CI and release configuration |
+| `build` | Build system and packaging |
 | `perf` | Performance improvement |
 
 ### Examples
