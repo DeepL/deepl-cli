@@ -1163,11 +1163,9 @@ jobs:
       - run: npm install -g @deepl/cli
       - name: Check translations are up to date
         run: deepl sync --frozen
-        env:
-          DEEPL_API_KEY: ${{ secrets.DEEPL_API_KEY }}
 ```
 
-The `--frozen` flag causes the sync engine to exit with code 10 if any translations are missing or outdated. It performs the drift check entirely from `.deepl-sync.lock` and the target files and issues no API requests, but it still requires a configured API key and exits 2 (`AuthError`) without one — so a fork-originated pull request, where `secrets` are empty, needs either a key available to forks or a job condition that skips the check. This is ideal for same-repository pull request checks.
+The `--frozen` flag causes the sync engine to exit with code 10 if any translations are missing or outdated. It performs the drift check entirely from `.deepl-sync.lock` and the target files, issues no API requests and needs no API key, so the job has no secret to configure and runs the same for a pull request from a fork, where `secrets` are empty. `deepl sync --dry-run`, `sync status`, `sync validate` and `sync audit` need no key either.
 
 ### GitHub Actions (auto-sync)
 
@@ -1220,8 +1218,6 @@ i18n-check:
   script:
     - npm install -g @deepl/cli
     - deepl sync --frozen
-  variables:
-    DEEPL_API_KEY: $DEEPL_API_KEY
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
 ```

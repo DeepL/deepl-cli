@@ -136,6 +136,36 @@ describe('deepl sync --context hard-error', () => {
   });
 });
 
+describe('deepl sync client creation', () => {
+  beforeEach(() => {
+    mockCreateSyncCommand.mockReset();
+    mockCreateSyncCommand.mockImplementation(() =>
+      Promise.resolve({
+        run: jest.fn(() => Promise.resolve(EMPTY_SYNC_RESULT)),
+      })
+    );
+  });
+
+  it.each([['--frozen'], ['--ci'], ['--dry-run']])(
+    'defers the API client for %s',
+    async (flag) => {
+      await runSync([flag], makeDeps(jest.fn()));
+
+      expect(mockCreateSyncCommand).toHaveBeenCalledWith(expect.anything(), {
+        deferClient: true,
+      });
+    }
+  );
+
+  it('creates the API client up front for a translating run', async () => {
+    await runSync([], makeDeps(jest.fn()));
+
+    expect(mockCreateSyncCommand).toHaveBeenCalledWith(expect.anything(), {
+      deferClient: false,
+    });
+  });
+});
+
 describe('deepl sync bounded integer options', () => {
   let handleError: jest.Mock;
   let capturedSyncOptions: Record<string, unknown> | undefined;

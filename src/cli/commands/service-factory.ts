@@ -185,20 +185,100 @@ export async function createVoiceCommand(
   return new VoiceCmd(voiceService);
 }
 
+/**
+ * Whether an API key is configured, by the precedence `createDeepLClient`
+ * applies: the stored key, else `DEEPL_API_KEY`.
+ */
+export function apiKeyConfigured(config: ConfigService): boolean {
+  return Boolean(
+    config.getValue<string>('auth.apiKey') ?? process.env['DEEPL_API_KEY']
+  );
+}
+
+/**
+ * A client that is created on its first method call, through `create`. A run
+ * that never calls the API therefore needs no key, and one that does fails at
+ * that call exactly as an eager `createDeepLClient` would have. A non-method
+ * property has no meaningful value before the client exists, so reading one
+ * then throws the missing-key `AuthError`.
+ */
+export async function deferredDeepLClient(
+  create: () => Promise<DeepLClient>
+): Promise<DeepLClient> {
+  const { DeepLClient: Client } = await import('../../api/deepl-client.js');
+  const { AuthError } = await import('../../utils/errors.js');
+  let created: DeepLClient | undefined;
+  let pending: Promise<DeepLClient> | undefined;
+  const resolve = (): Promise<DeepLClient> => {
+    pending ??= create().then((client) => (created = client));
+    return pending;
+  };
+  return new Proxy(Object.create(Client.prototype) as DeepLClient, {
+    get(target, prop) {
+      if (created) {
+        const value: unknown = Reflect.get(created, prop, created);
+        return typeof value === 'function'
+          ? (value as (...args: unknown[]) => unknown).bind(created)
+          : value;
+      }
+      const descriptor = Object.getOwnPropertyDescriptor(
+        Client.prototype,
+        prop
+      );
+      // Anything DeepLClient does not declare (Object.prototype members,
+      // inspection symbols, `then`) is answered without creating the client.
+      if (!descriptor || prop === 'constructor') {
+        return Reflect.get(target, prop) as unknown;
+      }
+      if (typeof descriptor.value === 'function') {
+        return async (...args: unknown[]) => {
+          const client = await resolve();
+          const method = Reflect.get(client, prop, client) as (
+            ...a: unknown[]
+          ) => unknown;
+          return method.apply(client, args);
+        };
+      }
+      throw new AuthError('API key not set');
+    },
+  });
+}
+
+export interface CreateSyncCommandOptions {
+  /**
+   * For the modes that are not expected to call the API (`--frozen`,
+   * `--dry-run`): with no API key configured, give sync a client whose every
+   * API call throws the missing-key `AuthError`, instead of failing before the
+   * run starts. With a key, the client is created up front as usual.
+   */
+  deferClient?: boolean;
+}
+
 export async function createSyncCommand(
   deps: Pick<
     ServiceDeps,
     'createDeepLClient' | 'getConfigService' | 'getCacheService'
-  >
+  >,
+  options: CreateSyncCommandOptions = {}
 ): Promise<SyncCommand> {
-  const client = await deps.createDeepLClient();
+  const configService = deps.getConfigService();
+  const keyConfigured = apiKeyConfigured(configService);
+  // The keyless client throws AuthError itself: `createDeepLClient` would
+  // report the missing key through handleError, which exits the process
+  // mid-run and skips sync's lock release and backup restore.
+  const client =
+    options.deferClient && !keyConfigured
+      ? await deferredDeepLClient(async () => {
+          const { AuthError } = await import('../../utils/errors.js');
+          throw new AuthError('API key not set');
+        })
+      : await deps.createDeepLClient();
   const { TranslationService } = await import('../../services/translation.js');
   const { GlossaryService } = await import('../../services/glossary.js');
   const { SyncService } = await import('../../sync/sync-service.js');
   const { SyncCommand: SyncCmd } = await import('./sync-command.js');
   const { createDefaultRegistry } = await import('../../formats/index.js');
 
-  const configService = deps.getConfigService();
   const translationService = new TranslationService(
     client,
     configService,
@@ -211,5 +291,5 @@ export async function createSyncCommand(
     glossaryService,
     formatRegistry
   );
-  return new SyncCmd(syncService);
+  return new SyncCmd(syncService, keyConfigured);
 }

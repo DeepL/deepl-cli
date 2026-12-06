@@ -186,7 +186,11 @@ async function handleSyncRoot(
         return;
       }
     }
-    const syncCommand = await createSyncCommand(deps);
+    // --frozen and --dry-run make no translation requests, so they run without
+    // an API key; without one, an API call they do make fails with AuthError.
+    const syncCommand = await createSyncCommand(deps, {
+      deferClient: frozen === true || options['dryRun'] === true,
+    });
     const result = await syncCommand.run(options);
     if (result.driftDetected) {
       // Soft exit — set exitCode and return so in-flight writes / auto-commit

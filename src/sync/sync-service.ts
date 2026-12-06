@@ -32,6 +32,7 @@ import { SyncGlossaryManager } from './sync-glossary.js';
 import { resolveTranslationMemoryId } from '../services/translation-memory.js';
 import { TmCache } from './tm-cache.js';
 import { Logger } from '../utils/logger.js';
+import { sanitizeForTerminal } from '../utils/control-chars.js';
 import { errorMessage } from '../utils/error-message.js';
 
 export type SyncProgressEvent =
@@ -85,6 +86,11 @@ export interface SyncOptions {
    * passes, or the lock stops arbitrating for the rest of the session.
    */
   breakLock?: boolean;
+  /**
+   * False when no API key is configured. A `--dry-run` then skips the checks
+   * that need the API and says which; `--frozen` never makes them.
+   */
+  apiKeyAvailable?: boolean;
 }
 
 export interface SyncFileResult {
@@ -270,16 +276,32 @@ export class SyncService {
     let unwrittenKeys = 0;
     let lockDirty = false;
 
-    // Resolution runs for a dry run too. It costs one listing per kind, the
-    // command already needs an API key to reach this point, and a glossary or
-    // translation memory the config names but the account cannot use for the
-    // requested pair is exactly what a preview exists to report.
+    // Resolution runs for a dry run with a key too: it costs one listing per
+    // kind, and a glossary or translation memory the config names but the
+    // account cannot use for the requested pair is exactly what a preview exists
+    // to report. Without a key the preview names what it skipped. `--frozen`
+    // only compares files against the lockfile, so it never resolves anything.
+    const skippedForMissingKey =
+      !options?.frozen &&
+      options?.dryRun === true &&
+      options.apiKeyAvailable === false;
+    const resolveReferences = !options?.frozen && !skippedForMissingKey;
+    if (skippedForMissingKey) {
+      const unchecked = namedApiReferences(config);
+      if (unchecked.length > 0) {
+        Logger.warn(
+          `No API key, so this preview skipped checking that ${unchecked.join(', ')} ` +
+            'exist and cover the language pairs. Set DEEPL_API_KEY or run `deepl init` to include those checks.'
+        );
+      }
+    }
     const effectiveLocales = options?.localeFilter?.length
       ? config.target_locales.filter((l) => options.localeFilter!.includes(l))
       : config.target_locales;
 
     let resolvedGlossaryId: string | undefined;
     if (
+      resolveReferences &&
       config.translation?.glossary &&
       config.translation.glossary !== 'auto'
     ) {
@@ -308,7 +330,7 @@ export class SyncService {
     }
 
     let resolvedTmId: string | undefined;
-    if (config.translation?.translation_memory) {
+    if (resolveReferences && config.translation?.translation_memory) {
       resolvedTmId = await resolveTranslationMemoryId(
         this.translationService,
         config.translation.translation_memory,
@@ -327,7 +349,7 @@ export class SyncService {
     // pass after translation.
     const localeGlossaryIds = new Map<string, string>();
     const localeTmIds = new Map<string, string>();
-    for (const locale of effectiveLocales) {
+    for (const locale of resolveReferences ? effectiveLocales : []) {
       const override = config.translation?.locale_overrides?.[locale];
       if (override?.glossary && override.glossary !== 'auto') {
         localeGlossaryIds.set(
@@ -493,6 +515,7 @@ export class SyncService {
     if (
       config.translation?.glossary === 'auto' &&
       !options?.dryRun &&
+      !options?.frozen &&
       !driftDetected
     ) {
       const effectiveLocales = options?.localeFilter?.length
@@ -629,4 +652,38 @@ export class SyncService {
       allInstructionGroupTotals,
     });
   }
+}
+
+/**
+ * The glossaries and translation memories the config names, as the config
+ * fields that name them, for a preview that cannot resolve them.
+ */
+function namedApiReferences(config: ResolvedSyncConfig): string[] {
+  const named: string[] = [];
+  const translation = config.translation;
+  if (translation?.glossary && translation.glossary !== 'auto') {
+    named.push(
+      `translation.glossary "${sanitizeForTerminal(translation.glossary)}"`
+    );
+  }
+  if (translation?.translation_memory) {
+    named.push(
+      `translation.translation_memory "${sanitizeForTerminal(translation.translation_memory)}"`
+    );
+  }
+  for (const [locale, override] of Object.entries(
+    translation?.locale_overrides ?? {}
+  )) {
+    if (override?.glossary && override.glossary !== 'auto') {
+      named.push(
+        `translation.locale_overrides.${sanitizeForTerminal(locale)}.glossary "${sanitizeForTerminal(override.glossary)}"`
+      );
+    }
+    if (override?.translation_memory) {
+      named.push(
+        `translation.locale_overrides.${sanitizeForTerminal(locale)}.translation_memory "${sanitizeForTerminal(override.translation_memory)}"`
+      );
+    }
+  }
+  return named;
 }

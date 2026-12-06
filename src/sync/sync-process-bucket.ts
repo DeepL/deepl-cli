@@ -5,7 +5,7 @@ import {
   mapWithConcurrency,
   MULTI_TARGET_CONCURRENCY,
 } from '../utils/concurrency.js';
-import { ValidationError } from '../utils/errors.js';
+import { AuthError, ValidationError } from '../utils/errors.js';
 import { resolveTargetPath, assertPathWithinRoot } from './sync-utils.js';
 import { computeSourceHash, ensureFileEntries } from './sync-lock.js';
 import {
@@ -595,6 +595,7 @@ export async function processBucket(
             : String(localeError);
         // Containment violations abort the whole sync instead of being retried per locale.
         if (
+          localeError instanceof AuthError ||
           msg.includes('Authentication') ||
           msg.includes('Forbidden') ||
           msg.includes('quota') ||

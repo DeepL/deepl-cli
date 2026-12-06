@@ -309,7 +309,10 @@ function projectToPublicShape(
 }
 
 export class SyncCommand {
-  constructor(private readonly syncService: SyncService) {}
+  constructor(
+    private readonly syncService: SyncService,
+    private readonly apiKeyAvailable = true
+  ) {}
 
   async run(options: CliSyncOptions): Promise<SyncResult> {
     const frozen = options.frozen ?? options.ci;
@@ -343,6 +346,7 @@ export class SyncCommand {
       concurrency: options.concurrency,
       batch: options.batch,
       breakLock: options.breakLock,
+      apiKeyAvailable: this.apiKeyAvailable,
       onProgress: (event) => this.renderProgress(event, format),
     };
 

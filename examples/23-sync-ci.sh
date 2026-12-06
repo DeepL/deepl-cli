@@ -123,8 +123,6 @@ cat << 'WORKFLOW'
          - run: npm install -g @deepl/cli
          - name: Check translations are up to date
            run: deepl sync --frozen
-           env:
-             DEEPL_API_KEY: ${{ secrets.DEEPL_API_KEY }}
 WORKFLOW
 echo
 
@@ -138,8 +136,6 @@ cat << 'GITLAB'
      script:
        - npm install -g @deepl/cli
        - deepl sync --frozen
-     variables:
-       DEEPL_API_KEY: $DEEPL_API_KEY
      rules:
        - if: $CI_PIPELINE_SOURCE == "merge_request_event"
 GITLAB
