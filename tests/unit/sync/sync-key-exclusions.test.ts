@@ -189,6 +189,19 @@ describe('verbatimEntries', () => {
     ]);
   });
 
+  it('should carry a JSON $schema with its source value', () => {
+    const skipped: ExtractedEntry[] = [
+      {
+        key: '$schema',
+        value: './schema.json',
+        metadata: { skipped: { reason: 'json_schema' } },
+      },
+    ];
+    expect(verbatimEntries(skipped)).toEqual([
+      { ...skipped[0], translation: './schema.json' },
+    ]);
+  });
+
   it('should return nothing for undefined', () => {
     expect(verbatimEntries(undefined)).toEqual([]);
   });
@@ -214,6 +227,7 @@ describe('describeSkipReasons', () => {
       'pipe pluralization'
     );
     expect(describeSkipReasons({ excluded_key: 3 })).toBe('exclude_keys');
+    expect(describeSkipReasons({ json_schema: 1 })).toBe('$schema');
   });
 
   it('should count each reason when there are several', () => {

@@ -1,6 +1,6 @@
 /**
  * E2E tests for keys `deepl sync` never sends for translation: a bucket's
- * `exclude_keys` globs.
+ * `exclude_keys` globs, and a top-level `$schema` in JSON.
  */
 
 import { spawn, spawnSync, ChildProcess } from 'child_process';
@@ -166,6 +166,56 @@ describe('CLI sync with exclude_keys', () => {
     const parsed = JSON.parse(json.stdout) as Record<string, unknown>;
     expect(parsed['skippedKeys']).toBe(2);
     expect(parsed['skippedByReason']).toEqual({ excluded_key: 2 });
+  });
+
+  describe('a Paraglide message file', () => {
+    const schema = 'https://inlang.com/schema/inlang-message-format';
+
+    beforeEach(() => {
+      fs.rmSync(path.join(projectRoot, 'locales'), {
+        recursive: true,
+        force: true,
+      });
+      fs.mkdirSync(path.join(projectRoot, 'messages'), { recursive: true });
+      fs.writeFileSync(
+        path.join(projectRoot, 'messages', 'de.json'),
+        `{\n  "$schema": "${schema}",\n  "hello": "Hello"\n}\n`
+      );
+      fs.writeFileSync(
+        path.join(projectRoot, '.deepl-sync.yaml'),
+        [
+          'version: 1',
+          'source_locale: de',
+          'target_locales:',
+          '  - en',
+          'buckets:',
+          '  json:',
+          '    include:',
+          '      - "messages/de.json"',
+          '',
+        ].join('\n')
+      );
+    });
+
+    it('should report $schema skipped and not billed on --dry-run', () => {
+      const result = run(['sync', '--dry-run']);
+
+      expect(result.status).toBe(0);
+      expect(result.stdout + result.stderr).toContain(
+        '1 key is skipped ($schema): not sent for translation and not billed.'
+      );
+    });
+
+    it('should write $schema byte-identical to the source', () => {
+      expect(run(['sync']).status).toBe(0);
+
+      const target = fs.readFileSync(
+        path.join(projectRoot, 'messages', 'en.json'),
+        'utf-8'
+      );
+      expect(target).toContain(`  "$schema": "${schema}",\n`);
+      expect(JSON.parse(target)).toEqual({ $schema: schema, hello: 'Hola' });
+    });
   });
 
   it('should suggest exclude_keys for a misspelled field and exit 7', () => {

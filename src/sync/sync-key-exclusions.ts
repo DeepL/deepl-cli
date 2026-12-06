@@ -1,4 +1,5 @@
 import { braceExpand } from 'minimatch';
+import { SKIP_REASON_JSON_SCHEMA } from '../formats/json.js';
 import type {
   ExtractedEntry,
   FormatParser,
@@ -14,6 +15,7 @@ export const SKIP_REASON_EXCLUDED_KEY = 'excluded_key';
  */
 const VERBATIM_SKIP_REASONS: ReadonlySet<string> = new Set([
   SKIP_REASON_EXCLUDED_KEY,
+  SKIP_REASON_JSON_SCHEMA,
 ]);
 
 export type KeyMatcher = (key: string) => boolean;
@@ -189,6 +191,7 @@ export function countSkipReasons(
 const SKIP_REASON_LABELS: Record<string, string> = {
   pipe_pluralization: 'pipe pluralization',
   [SKIP_REASON_EXCLUDED_KEY]: 'exclude_keys',
+  [SKIP_REASON_JSON_SCHEMA]: '$schema',
 };
 
 /**

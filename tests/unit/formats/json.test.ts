@@ -188,6 +188,51 @@ describe('JsonFormatParser', () => {
     });
   });
 
+  describe('$schema', () => {
+    const skipped = { skipped: { reason: 'json_schema' } };
+
+    it('should tag a top-level $schema as skipped', () => {
+      const entries = parser.extract(
+        JSON.stringify({
+          $schema: 'https://inlang.com/schema/inlang-message-format',
+          hello: 'Hallo',
+        })
+      );
+      expect(entries).toEqual([
+        {
+          key: '$schema',
+          value: 'https://inlang.com/schema/inlang-message-format',
+          metadata: skipped,
+        },
+        { key: 'hello', value: 'Hallo' },
+      ]);
+    });
+
+    it('should skip a $schema that is a relative path', () => {
+      const [entry] = parser.extract('{"$schema":"./schema.json"}');
+      expect(entry!.metadata).toEqual(skipped);
+    });
+
+    it('should leave a nested $schema translatable', () => {
+      const [entry] = parser.extract('{"nav":{"$schema":"x"}}');
+      expect(entry).toEqual({ key: 'nav.$schema', value: 'x' });
+    });
+
+    it('should leave a top-level $schema inside an array alone', () => {
+      const [entry] = parser.extract('[{"$schema":"x"}]');
+      expect(entry).toEqual({ key: '0.$schema', value: 'x' });
+    });
+
+    it('should write $schema back when given as an entry', () => {
+      const source = '{\n  "$schema": "./s.json",\n  "hi": "Hello"\n}\n';
+      const out = parser.reconstruct(source, [
+        { key: '$schema', value: './s.json', translation: './s.json' },
+        { key: 'hi', value: 'Hello', translation: 'Hallo' },
+      ]);
+      expect(out).toBe('{\n  "$schema": "./s.json",\n  "hi": "Hallo"\n}\n');
+    });
+  });
+
   describe('metadata', () => {
     it('should have correct name and extensions', () => {
       expect(parser.name).toBe('JSON i18n');

@@ -38,8 +38,8 @@ export interface SyncStatusResult {
   sourceLocale: string;
   totalKeys: number;
   /**
-   * Keys tagged with `metadata.skipped` — Laravel pipe-pluralization values,
-   * or keys matched by a bucket's `exclude_keys`. Not sent for translation.
+   * Keys tagged with `metadata.skipped` — Laravel pipe-pluralization values, a
+   * top-level JSON `$schema`, or keys matched by a bucket's `exclude_keys`. Not sent for translation.
    * Included in `totalKeys`.
    */
   skippedKeys: number;

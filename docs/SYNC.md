@@ -111,7 +111,7 @@ Both name the other lockfile, the shared keys and the remedy: give each configur
 
 All parsers preserve format-specific metadata:
 
-- **JSON**: nested key structure, indentation style, trailing newlines
+- **JSON**: nested key structure, indentation style, trailing newlines. A top-level `$schema` (as inlang/Paraglide message files and editor schemas carry it) is never translated, whatever its value: it is written to every target byte-identical to the source and counted as skipped with reason `json_schema` — see [Keys that are never translated](#keys-that-are-never-translated)
 - **YAML**: comments, anchors, flow/block style
 - **PO**: translator comments, flags, plural forms, msgctxt
 - **Android XML**: `translatable="false"` attributes, comments, string-arrays, plurals
@@ -256,7 +256,7 @@ On `deepl sync pull`, a **target** file whose keys collide is left exactly as it
 
 ### Keys that are never translated
 
-Some values in a message file are not text to translate: a brand name, a URL, an internal comment such as `_comment`. List them per bucket under `exclude_keys`:
+Some values in a message file are not text to translate: a brand name, a URL, an internal comment such as `_comment`. A top-level `$schema` in a JSON file is always treated this way, with no configuration: it is a schema reference, absolute or relative, and is skipped with reason `json_schema`. A target or lockfile written before that rule may hold a translated `$schema`; `--frozen` reports the lockfile's entry for it as a deleted key (exit 10) until the next `deepl sync`, which writes the source value back into the target, drops the entry, and sends nothing to the API for it. List other keys per bucket under `exclude_keys`:
 
 ```yaml
 buckets:
@@ -270,7 +270,7 @@ buckets:
 
 Each entry is a glob matched against the whole key the parser reports. `.` separates levels (for YAML, whose parser joins levels with U+0000, `.` matches that separator too), `*` and `?` match within one level, `**` spans any number of levels, and `{a,b}` brace groups expand. So `brand.*` covers `brand.name` but not `brand.logo.alt`, `_*` covers a top-level `_comment` only, and `**.url` covers a `url` key at any depth. Entries obey the same bounds as file globs: at most 4096 characters, and at most 1000 patterns after brace expansion.
 
-An excluded key is:
+An excluded key, and a JSON `$schema`, is:
 
 - never sent for translation and never billed, and it is left out of the `--dry-run` estimate, which names the count instead (`2 keys are skipped (exclude_keys): not sent for translation and not billed.`);
 - written to every target with the **source** value. A target that lacks the key, or holds another value for it, is rewritten even when nothing else changed, so a translated or hand-edited value is replaced with the source one. For PO and XLIFF, whose target files carry both sides, the value is restored the next time the target is written for another reason;
@@ -880,7 +880,7 @@ deepl sync status --format json
 
 **`unwrittenByLocale`** is a top-level array carrying the keys behind each locale's `unwritten` count: `{ "locale", "file", "keys": [...] }`, plus an `unusable` field holding the read or parse error when the target file itself could not be read.
 
-**`skippedKeys`** counts keys that are never sent for translation: Laravel pipe-pluralization values (`|{n}`, `|[n,m]`, `|[n,*]`), which round-trip byte-verbatim via reconstruct, and keys matched by a bucket's [`exclude_keys`](#keys-that-are-never-translated). Included in `totalKeys`. **`skippedByReason`** breaks the count down by reason: `pipe_pluralization` and `excluded_key`. The text report names the reasons after the count, e.g. `Source: en (142 keys, 1 skipped (exclude_keys))`.
+**`skippedKeys`** counts keys that are never sent for translation: Laravel pipe-pluralization values (`|{n}`, `|[n,m]`, `|[n,*]`), which round-trip byte-verbatim via reconstruct, and keys matched by a bucket's [`exclude_keys`](#keys-that-are-never-translated). Included in `totalKeys`. **`skippedByReason`** breaks the count down by reason: `pipe_pluralization`, `excluded_key` and `json_schema` (a top-level `$schema` in JSON). The text report names the reasons after the count, e.g. `Source: en (142 keys, 1 skipped (exclude_keys))`.
 
 **JSON output contract.** The field set above is stable within a major version. `coverage` is an integer 0-100. The success payload is written to **stdout** so `deepl sync status --format json > status.json` captures it in a parseable file; diagnostic logs remain on stderr. On failure, `--format json` emits the nested error envelope `{"ok":false,"error":{"code":"...","message":"...","suggestion":"..."},"exitCode":N}` to **stdout** as well — the envelope is the command's result in the failure case, and the non-zero exit code is the failure signal — so a consumer parses one stream in both cases. `error.code` matches the error class name (e.g. `ConfigError`). The same stdout/stderr split applies to `deepl sync validate --format json` and `deepl sync audit --format json`.
 
@@ -1092,7 +1092,7 @@ deepl sync push [OPTIONS]
 
 **A key with no translation yet is not pushed.** Push reads each target file and uploads the translation it holds. A bilingual target file (see [Bilingual formats: PO and XLIFF](#bilingual-formats-po-and-xliff)) lists every key the source has, translated or not, so pushing such a key would upload its source text as the locale's translation and make the TMS the authority for it -- a later `pull` would then write English into the target file. Those keys are skipped and reported under the `untranslated` reason, with the pushed count reflecting only what was actually sent. A PO entry flagged `#, fuzzy`, and an XLIFF unit whose review `state` says the translation is not finished, are skipped too, under `needs_review`: they have a translation, but one their own toolchain will not ship (see [Bilingual formats](#bilingual-formats-po-and-xliff)). For a monolingual format nothing is skipped on this account: every key the target file lists has a value.
 
-Two further reasons can appear in the `(N skipped: …)` summary for either command: `no_matches`, when a bucket's source file yielded no keys for that locale, and `pipe_pluralization`, for Laravel pipe-pluralization values (`|{n}`, `|[n,m]`, `|[n,*]`), which are never sent to a TMS -- one exported string cannot fill their branches, the same reason `plural_entry` exists for gettext and Android plurals. `push` also reports `excluded_key` for keys matched by a bucket's [`exclude_keys`](#keys-that-are-never-translated), which are never sent to a TMS either.
+Two further reasons can appear in the `(N skipped: …)` summary for either command: `no_matches`, when a bucket's source file yielded no keys for that locale, and `pipe_pluralization`, for Laravel pipe-pluralization values (`|{n}`, `|[n,m]`, `|[n,*]`), which are never sent to a TMS -- one exported string cannot fill their branches, the same reason `plural_entry` exists for gettext and Android plurals. `push` also reports `excluded_key` for keys matched by a bucket's [`exclude_keys`](#keys-that-are-never-translated) and `json_schema` for a top-level JSON `$schema`, neither of which is ever sent to a TMS.
 
 ### `deepl sync pull`
 

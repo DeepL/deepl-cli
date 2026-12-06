@@ -28,6 +28,13 @@ export interface JsonParserOptions {
  */
 export const DEFAULT_JSON_MAX_DEPTH = 100;
 
+/**
+ * A top-level `$schema` names the file's JSON Schema (inlang/Paraglide message
+ * files, editor schemas). It is a reference, absolute or relative, never text
+ * to translate, so it is skipped whatever its value.
+ */
+export const SKIP_REASON_JSON_SCHEMA = 'json_schema';
+
 export class JsonFormatParser implements FormatParser {
   readonly name = 'JSON i18n';
   readonly configKey = 'json';
@@ -201,7 +208,15 @@ export class JsonFormatParser implements FormatParser {
         const val: unknown = record[prop];
         const key = prefix ? `${prefix}.${prop}` : prop;
         if (typeof val === 'string') {
-          entries.push({ key, value: val });
+          entries.push(
+            depth === 1 && prop === '$schema'
+              ? {
+                  key,
+                  value: val,
+                  metadata: { skipped: { reason: SKIP_REASON_JSON_SCHEMA } },
+                }
+              : { key, value: val }
+          );
         } else if (typeof val === 'object' && val !== null) {
           this.walk(val, key, entries, depth + 1);
         }

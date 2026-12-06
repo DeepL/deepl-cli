@@ -31,7 +31,8 @@ export interface WalkedBucketFile {
   entries: ExtractedEntry[];
   /**
    * Entries tagged with `metadata.skipped`: by the parser (the Laravel
-   * pipe-pluralization gate) or by the bucket's `exclude_keys`. Never enters the
+   * pipe-pluralization gate, a top-level JSON `$schema`) or by the bucket's
+   * `exclude_keys`. Never enters the
    * translation batch. Surfaced so `sync status` can count the skips.
    */
   skippedEntries: ExtractedEntry[];

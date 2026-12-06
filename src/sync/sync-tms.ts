@@ -32,6 +32,7 @@ import {
   partitionEntries,
   walkBuckets,
 } from './sync-bucket-walker.js';
+import { SKIP_REASON_JSON_SCHEMA } from '../formats/json.js';
 import {
   SKIP_REASON_EXCLUDED_KEY,
   skipReasonOf,
@@ -51,6 +52,7 @@ export type SkipReason =
   | 'no_matches'
   | 'pipe_pluralization'
   | 'excluded_key'
+  | 'json_schema'
   | 'key_collision'
   | 'unusable_target'
   | 'untranslated'
@@ -81,6 +83,7 @@ const SKIP_REASON_LABELS: Record<SkipReason, string> = {
   no_matches: 'no matching keys',
   pipe_pluralization: 'pipe-pluralization (never sent to TMS)',
   excluded_key: 'excluded by exclude_keys (never sent to TMS)',
+  json_schema: 'JSON $schema reference (never sent to TMS)',
   key_collision: 'target file keys collide (left untouched)',
   unusable_target: 'target file could not be read (left untouched)',
   untranslated: 'no translation in the target file',
@@ -97,9 +100,14 @@ const SKIP_REASON_LABELS: Record<SkipReason, string> = {
  * Returns an empty string when there's nothing to skip.
  */
 function pushSkipReason(entry: ExtractedEntry): SkipReason {
-  return skipReasonOf(entry) === SKIP_REASON_EXCLUDED_KEY
-    ? 'excluded_key'
-    : 'pipe_pluralization';
+  switch (skipReasonOf(entry)) {
+    case SKIP_REASON_EXCLUDED_KEY:
+      return 'excluded_key';
+    case SKIP_REASON_JSON_SCHEMA:
+      return 'json_schema';
+    default:
+      return 'pipe_pluralization';
+  }
 }
 
 export function formatSkippedSummary(skipped: SkippedRecord[]): string {
