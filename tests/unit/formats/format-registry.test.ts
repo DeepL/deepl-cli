@@ -130,6 +130,7 @@ describe('SUPPORTED_FORMAT_KEYS', () => {
       [
         'android_xml',
         'arb',
+        'formatjs',
         'ios_strings',
         'json',
         'laravel_php',

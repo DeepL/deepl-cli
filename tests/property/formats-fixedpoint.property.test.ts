@@ -1,5 +1,5 @@
 /**
- * Round-trip laws over all 11 format parsers, driven by fast-check.
+ * Round-trip laws over all 12 format parsers, driven by fast-check.
  *
  * Symmetric formats (extract reads the same slot reconstruct writes):
  *   L1  value round-trip:  extract(reconstruct(skeleton, t)).values === t
@@ -166,6 +166,20 @@ nav.title=With spaces
       null,
       2
     )}\n`,
+  },
+  {
+    configKey: 'formatjs',
+    symmetric: true,
+    skeleton: `{
+  "app.greeting": {
+    "defaultMessage": "Hello",
+    "description": "Greeting on the dashboard"
+  },
+  "app.save": {
+    "defaultMessage": "Save"
+  }
+}
+`,
   },
   {
     configKey: 'laravel_php',

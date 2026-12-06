@@ -15,7 +15,7 @@ import {
 import { getOwnMember, setOwnMember } from '../utils/own-members.js';
 import type { ResolvedSyncConfig } from './sync-config.js';
 import type { SyncLockFile, SyncLockTranslation } from './types.js';
-import type { KeyContext } from './sync-context.js';
+import { withEntryContexts, type KeyContext } from './sync-context.js';
 import { Logger } from '../utils/logger.js';
 import {
   extractExistingTranslations,
@@ -516,6 +516,10 @@ export async function processBucket(
     }
   }
 
+  const fileKeyContexts = parser.sendsEntryContext
+    ? withEntryContexts(keyContexts, entries)
+    : keyContexts;
+
   await mapWithConcurrency(
     locales,
     async (locale) => {
@@ -536,7 +540,7 @@ export async function processBucket(
           toTranslate,
           fileLockEntries,
           existingTargetEntries,
-          keyContexts,
+          keyContexts: fileKeyContexts,
           localeGlossaryIds,
           localeTmIds,
           bucketConfig,

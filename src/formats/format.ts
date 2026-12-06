@@ -23,6 +23,12 @@ export interface FormatParser {
   readonly extensions: string[];
   /** True if the format stores all locales in a single file (e.g., .xcstrings) */
   readonly multiLocale?: boolean;
+  /**
+   * True when `extract` fills `context` with a note written for translators
+   * (FormatJS `description`), which sync sends as that key's translation
+   * context. Formats that leave it unset carry `context` for export only.
+   */
+  readonly sendsEntryContext?: boolean;
   /** Extract translatable entries from file content. For multi-locale formats, locale scopes extraction. */
   extract(content: string, locale?: string): ExtractedEntry[];
   /** Reconstruct file content with translated entries applied. For multi-locale formats, locale scopes the update. */

@@ -157,13 +157,39 @@ deepl sync --dry-run
 deepl sync
 echo "   brand block in locales/de.json (copied from the source, not translated):"
 node -e 'console.log(JSON.stringify(require(process.argv[1]).brand))' "$PROJECT_DIR/locales/de.json"
+
+# Example 13: FormatJS (react-intl) extracted messages
+echo "13. Sync formatjs extract output: only defaultMessage is translated"
+FORMATJS_DIR="$PROJECT_DIR/react-app"
+mkdir -p "$FORMATJS_DIR/lang"
+cat > "$FORMATJS_DIR/lang/en.json" << 'EOF'
+{
+  "toolbar.save": {
+    "defaultMessage": "Save",
+    "description": "Toolbar button that saves the current document"
+  },
+  "dashboard.title": {
+    "defaultMessage": "Welcome back, {name}!"
+  }
+}
+EOF
+cd "$FORMATJS_DIR"
+deepl sync init \
+  --source-locale en \
+  --target-locales de \
+  --file-format formatjs \
+  --path "lang/en.json"
+deepl sync
+echo "   lang/de.json (description sent as context, copied unchanged):"
+cat "$FORMATJS_DIR/lang/de.json"
+cd "$PROJECT_DIR"
 echo
 
 echo "=== Sync Features ==="
 echo
 echo "File scanning:"
 echo "  - Detects i18n files from .deepl-sync.yaml bucket patterns"
-echo "  - Supports JSON, YAML, PO, Android XML, iOS Strings, ARB, XLIFF"
+echo "  - Supports JSON, FormatJS, YAML, PO, Android XML, iOS Strings, ARB, XLIFF"
 echo "  - Multiple buckets for mixed-format projects"
 echo
 echo "Incremental sync:"

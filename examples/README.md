@@ -38,7 +38,7 @@ This directory contains practical, real-world examples of using the DeepL CLI.
 - [Watch Mode](./19-watch-mode.sh) - Real-time file monitoring and auto-translation
 - [Git Hooks Integration](./20-git-hooks.sh) - Automating translation validation in git workflow
 - [CI/CD Integration](./21-cicd-integration.sh) - Using DeepL CLI in automated workflows
-- [Sync — Basic Usage](./22-sync-basic.sh) - Scanning, diffing, and syncing i18n locale files
+- [Sync — Basic Usage](./22-sync-basic.sh) - Scanning, diffing, and syncing i18n locale files, including FormatJS extract output
 - [Sync — CI/CD Integration](./23-sync-ci.sh) - Using deepl sync in automated pipelines
 - [Sync — Live Validation](./24-sync-live-validation.sh) - Comprehensive end-to-end validation of all sync features
 - [Sync — Laravel PHP arrays](./25-sync-laravel-php.sh) - `laravel_php` format parser: AST allowlist, span-surgical reconstruct, pipe-pluralization warning gate, `sync.limits` caps

@@ -37,6 +37,8 @@ var tmsState = {
   forceBody: null,
   // counters for DeepL API endpoints (exposed via /__inspect)
   translateCalls: 0,
+  // { texts, context } per POST /v2/translate
+  translateRequests: [],
 };
 
 function resetTmsState() {
@@ -47,6 +49,7 @@ function resetTmsState() {
     forceStatus: null,
     forceBody: null,
     translateCalls: 0,
+    translateRequests: [],
   };
 }
 
@@ -164,6 +167,10 @@ function handleRequest(req, res, body) {
     const params = new URLSearchParams(body);
     const targetLang = params.get('target_lang') || 'ES';
     const texts = params.getAll('text');
+    tmsState.translateRequests.push({
+      texts: texts,
+      context: params.get('context'),
+    });
 
     const translations = {
       'Hello': 'Hola',

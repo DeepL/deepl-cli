@@ -569,6 +569,7 @@ export class LocaleTranslator {
           if (
             forcePerKey ||
             config.context?.overrides?.[diff.key] ||
+            keyContexts.get(diff.key)?.fromSourceFile ||
             !section
           ) {
             perKeyIndices.push(idx);
@@ -944,9 +945,48 @@ export class LocaleTranslator {
           ...baseTranslationOpts,
           context: undefined,
         };
-        const newLocaleResults = await this.translationService.translateBatch(
-          nlProtectedTexts,
-          newLocaleOpts
+        // A context from the source file goes with its own key, as on the diff
+        // path, where a config override replaces it; --batch sends none.
+        const nlContextOf = (key: string): string | undefined => {
+          const keyContext = keyContexts.get(key);
+          return forceBatch !== true && keyContext?.fromSourceFile
+            ? (config.context?.overrides?.[key] ?? keyContext.context) ||
+                undefined
+            : undefined;
+        };
+        const nlBatchIndices: number[] = [];
+        const nlContextIndices: number[] = [];
+        for (let i = 0; i < nlProtectedTexts.length; i++) {
+          if (nlContextOf(untranslatedCurrentKeys[i]!)) {
+            nlContextIndices.push(i);
+          } else {
+            nlBatchIndices.push(i);
+          }
+        }
+        const newLocaleResults = new Array<TranslationResult | null>(
+          nlProtectedTexts.length
+        ).fill(null);
+        if (nlBatchIndices.length > 0) {
+          const batchResults = await this.translationService.translateBatch(
+            nlBatchIndices.map((i) => nlProtectedTexts[i]!),
+            newLocaleOpts
+          );
+          nlBatchIndices.forEach((i, bi) => {
+            newLocaleResults[i] = batchResults[bi] ?? null;
+          });
+        }
+        await mapWithConcurrency(
+          nlContextIndices,
+          async (i) => {
+            const key = untranslatedCurrentKeys[i]!;
+            contextSentKeys.add(key);
+            const [result] = await this.translationService.translateBatch(
+              [nlProtectedTexts[i]!],
+              { ...newLocaleOpts, context: nlContextOf(key) }
+            );
+            newLocaleResults[i] = result ?? null;
+          },
+          config.sync?.concurrency ?? 5
         );
 
         for (let ri = 0; ri < newLocaleResults.length; ri++) {

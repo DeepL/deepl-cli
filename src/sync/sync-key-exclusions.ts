@@ -124,6 +124,9 @@ export function withKeyExclusions(
     ...(parser.multiLocale !== undefined
       ? { multiLocale: parser.multiLocale }
       : {}),
+    ...(parser.sendsEntryContext !== undefined
+      ? { sendsEntryContext: parser.sendsEntryContext }
+      : {}),
     extract: (content, locale) =>
       tagExcludedEntries(parser.extract(content, locale), matcher),
     reconstruct: (content, entries, locale) =>

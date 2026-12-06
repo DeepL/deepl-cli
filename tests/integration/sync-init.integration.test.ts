@@ -79,6 +79,50 @@ describe('sync init auto-detection with real fast-glob', () => {
     });
   });
 
+  describe('FormatJS (react-intl)', () => {
+    it('should detect formatjs extract output and generate a formatjs bucket that matches it', async () => {
+      tmpDir = makeTmpDir('formatjs');
+      writeFile(
+        tmpDir,
+        'lang/en.json',
+        JSON.stringify({
+          'app.greeting': {
+            defaultMessage: 'Hello',
+            description: 'Dashboard greeting',
+          },
+          'app.save': { defaultMessage: 'Save' },
+        })
+      );
+
+      const detected = await detectI18nFiles(tmpDir);
+      expect(detected[0]).toMatchObject({
+        format: 'formatjs',
+        pattern: 'lang/en.json',
+        keyCount: 2,
+      });
+
+      const yaml = generateSyncConfig({
+        sourceLocale: 'en',
+        targetLocales: ['de'],
+        format: detected[0]!.format,
+        pattern: detected[0]!.pattern,
+      });
+      const parsed = YAML.parse(yaml) as ParsedConfig;
+      const matched = await fg(parsed.buckets['formatjs']!.include, {
+        cwd: tmpDir,
+      });
+      expect(matched).toEqual(['lang/en.json']);
+    });
+
+    it('should keep plain JSON at the same path as json', async () => {
+      tmpDir = makeTmpDir('formatjs-plain');
+      writeFile(tmpDir, 'locales/en.json', '{"greeting":"Hello"}');
+
+      const detected = await detectI18nFiles(tmpDir);
+      expect(detected.map((p) => p.format)).toEqual(['json']);
+    });
+  });
+
   describe('YAML (Rails)', () => {
     it('should detect, generate config, and match source files with fast-glob', async () => {
       tmpDir = makeTmpDir('yaml');

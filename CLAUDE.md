@@ -20,7 +20,7 @@ Service Layer (Translation, Write, Voice, VoiceStreamSession, Batch, Watch,
                FileTranslation, StructuredFileTranslation, GitHooks, Usage,
                Detect, Languages)
            ↓                         ↓
-Sync Engine (src/sync —        Format Parsers (src/formats — 11 i18n formats)
+Sync Engine (src/sync —        Format Parsers (src/formats — 12 i18n formats)
   incl. TmsClient)
            ↓                         ↓
 API Client (Translate, Write, Glossary, Document, Voice,

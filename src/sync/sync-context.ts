@@ -4,6 +4,7 @@ import fg from 'fast-glob';
 import { Logger } from '../utils/logger.js';
 import { ConfigError, ValidationError } from '../utils/errors.js';
 import { extractGlobLiteralPrefix } from '../utils/glob-prefix.js';
+import type { ExtractedEntry } from '../formats/format.js';
 
 export const DEFAULT_FUNCTION_NAMES = [
   't',
@@ -40,6 +41,35 @@ export interface KeyContext {
   context: string;
   occurrences: number;
   elementType?: string | null;
+  /**
+   * The context came from the source file itself (a FormatJS description), so
+   * it is sent with this key alone rather than replaced by a section context.
+   */
+  fromSourceFile?: boolean;
+}
+
+/**
+ * `keyContexts` with each entry's own `context` laid over the scanned one, for a
+ * format whose parser sets `sendsEntryContext`. A scanned element type is kept.
+ * Returns a copy: the scanned map is shared across every file of the run.
+ */
+export function withEntryContexts(
+  keyContexts: ReadonlyMap<string, KeyContext>,
+  entries: readonly ExtractedEntry[]
+): Map<string, KeyContext> {
+  const merged = new Map(keyContexts);
+  for (const entry of entries) {
+    if (!entry.context) continue;
+    const scanned = keyContexts.get(entry.key);
+    merged.set(entry.key, {
+      ...scanned,
+      key: entry.key,
+      context: entry.context,
+      occurrences: scanned?.occurrences ?? 0,
+      fromSourceFile: true,
+    });
+  }
+  return merged;
 }
 
 export interface TemplatePatternMatch {

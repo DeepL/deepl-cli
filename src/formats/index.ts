@@ -10,6 +10,7 @@ import { TomlFormatParser } from './toml.js';
 import { PropertiesFormatParser } from './properties.js';
 import { XcstringsFormatParser } from './xcstrings.js';
 import { PhpArraysFormatParser } from './php-arrays.js';
+import { FormatJsFormatParser } from './formatjs.js';
 
 export class FormatRegistry {
   private parsers = new Map<string, FormatParser>();
@@ -52,6 +53,7 @@ function buildDefaultRegistry(): FormatRegistry {
   registry.register(new PropertiesFormatParser());
   registry.register(new XcstringsFormatParser());
   registry.register(new PhpArraysFormatParser());
+  registry.register(new FormatJsFormatParser());
   return registry;
 }
 

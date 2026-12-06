@@ -8,6 +8,7 @@ import {
   withKeyExclusions,
   SKIP_REASON_EXCLUDED_KEY,
 } from '../../../src/sync/sync-key-exclusions';
+import { FormatJsFormatParser } from '../../../src/formats/formatjs';
 import { JsonFormatParser } from '../../../src/formats/json';
 import { PoFormatParser } from '../../../src/formats/po';
 import { YamlFormatParser } from '../../../src/formats/yaml';
@@ -159,6 +160,11 @@ describe('withKeyExclusions', () => {
     const map = parser.extractTranslations!(po);
     expect(map.has('brand')).toBe(false);
     expect(map.get('hello')).toBe('Hallo');
+  });
+
+  it('should keep a parser that sends entry contexts sending them', () => {
+    const parser = withKeyExclusions(new FormatJsFormatParser(), ['x']);
+    expect(parser.sendsEntryContext).toBe(true);
   });
 
   it('should keep the exclusions on a depth-bounded copy', () => {

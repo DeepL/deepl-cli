@@ -27,6 +27,7 @@ import { ArbFormatParser } from '../../src/formats/arb';
 import { IosStringsFormatParser } from '../../src/formats/ios-strings';
 import { PropertiesFormatParser } from '../../src/formats/properties';
 import { PhpArraysFormatParser } from '../../src/formats/php-arrays';
+import { FormatJsFormatParser } from '../../src/formats/formatjs';
 import type { FormatParser } from '../../src/formats/index';
 import type { SyncLockFile, SyncLockEntry } from '../../src/sync/types';
 import {
@@ -51,7 +52,8 @@ export type SupportedParser =
   | 'arb'
   | 'ios_strings'
   | 'properties'
-  | 'laravel_php';
+  | 'laravel_php'
+  | 'formatjs';
 
 export interface SyncHarness {
   client: DeepLClient;
@@ -124,6 +126,8 @@ function parserFor(name: SupportedParser): FormatParser {
       return new PropertiesFormatParser();
     case 'laravel_php':
       return new PhpArraysFormatParser();
+    case 'formatjs':
+      return new FormatJsFormatParser();
   }
 }
 

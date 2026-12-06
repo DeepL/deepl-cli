@@ -13,6 +13,7 @@ import {
   sectionToContext,
   extractElementType,
   DEFAULT_FUNCTION_NAMES,
+  withEntryContexts,
   ContextMatch,
   TemplatePatternMatch,
 } from '../../../src/sync/sync-context';
@@ -1052,6 +1053,56 @@ describe('sync-context', () => {
       const ctx = keyContexts.get('greeting');
       expect(ctx).toBeDefined();
       expect(ctx!.elementType).toBeNull();
+    });
+  });
+
+  describe('withEntryContexts', () => {
+    const scanned = new Map([
+      [
+        'app.save',
+        {
+          key: 'app.save',
+          context: 'scanned snippet',
+          occurrences: 2,
+          elementType: 'button',
+        },
+      ],
+      [
+        'app.other',
+        { key: 'app.other', context: 'other snippet', occurrences: 1 },
+      ],
+    ]);
+
+    it('lays each entry context over the scanned one, keeping the element type', () => {
+      const merged = withEntryContexts(scanned, [
+        { key: 'app.save', value: 'Save', context: 'Toolbar save button' },
+        { key: 'app.new', value: 'New', context: 'Creates a document' },
+        { key: 'app.plain', value: 'Plain' },
+      ]);
+
+      expect(merged.get('app.save')).toEqual({
+        key: 'app.save',
+        context: 'Toolbar save button',
+        occurrences: 2,
+        elementType: 'button',
+        fromSourceFile: true,
+      });
+      expect(merged.get('app.new')).toEqual({
+        key: 'app.new',
+        context: 'Creates a document',
+        occurrences: 0,
+        fromSourceFile: true,
+      });
+      expect(merged.has('app.plain')).toBe(false);
+      expect(merged.get('app.other')).toEqual(scanned.get('app.other'));
+    });
+
+    it('leaves the shared map untouched', () => {
+      withEntryContexts(scanned, [
+        { key: 'app.save', value: 'Save', context: 'Toolbar save button' },
+      ]);
+
+      expect(scanned.get('app.save')!.context).toBe('scanned snippet');
     });
   });
 });

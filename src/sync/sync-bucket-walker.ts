@@ -14,11 +14,13 @@ import { resolveSyncLimits } from './types.js';
 import { assertPathWithinRoot, resolveTargetPath } from './sync-utils.js';
 import { Logger } from '../utils/logger.js';
 import { ValidationError } from '../utils/errors.js';
+import { sanitizeForTerminal } from '../utils/control-chars.js';
 import {
   compileKeyMatcher,
   tagExcludedEntries,
   withKeyExclusions,
 } from './sync-key-exclusions.js';
+import { isFormatJsExtraction } from '../formats/formatjs.js';
 
 export interface WalkedBucketFile {
   bucket: string;
@@ -184,6 +186,29 @@ function assertDistinctTargetPaths(
   }
 }
 
+// Configurations already told this process that a json bucket holds FormatJS
+// extraction output; a watch session walks the buckets on every pass.
+const formatJsHinted = new Set<string>();
+
+/**
+ * Point a `json` bucket over `formatjs extract` output at the `formatjs`
+ * format: the json format translates every string, descriptions included.
+ */
+function hintFormatJs(
+  config: ResolvedSyncConfig,
+  bucket: string,
+  relPath: string,
+  content: string
+): void {
+  const id = `${config.configPath}\0${bucket}`;
+  if (formatJsHinted.has(id) || !isFormatJsExtraction(content)) return;
+  formatJsHinted.add(id);
+  Logger.warn(
+    `Bucket "${sanitizeForTerminal(bucket)}": ${sanitizeForTerminal(relPath)} is formatjs extract output, so the json format translates each description as well. ` +
+      'Rename the bucket to "formatjs" to translate only defaultMessage and send each description as context.'
+  );
+}
+
 export async function* walkBuckets(
   config: ResolvedSyncConfig,
   registry: FormatRegistry,
@@ -326,6 +351,9 @@ export async function* walkBuckets(
 
       const { entries, skippedEntries } = partitionEntries(rawEntries);
       const relPath = path.relative(config.projectRoot, sourceFile);
+      if (parser.configKey === 'json') {
+        hintFormatJs(config, bucket, relPath, content);
+      }
       yield {
         bucket,
         bucketConfig,

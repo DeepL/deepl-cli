@@ -97,7 +97,8 @@ Both name the other lockfile, the shared keys and the remedy: give each configur
 
 | Format | Extensions | Used By |
 |--------|-----------|---------|
-| JSON (i18n) | `.json` | i18next, react-intl, vue-i18n, next-intl |
+| JSON (i18n) | `.json` | i18next, vue-i18n, next-intl, compiled react-intl messages |
+| FormatJS (`formatjs`) | `.json` | react-intl / FormatJS (`formatjs extract` output) |
 | YAML | `.yaml`, `.yml` | Rails, Hugo, Symfony |
 | TOML | `.toml` | Go go-i18n |
 | Gettext PO | `.po`, `.pot` | Django, WordPress, LinguiJS |
@@ -112,6 +113,7 @@ Both name the other lockfile, the shared keys and the remedy: give each configur
 All parsers preserve format-specific metadata:
 
 - **JSON**: nested key structure, indentation style, trailing newlines. A top-level `$schema` (as inlang/Paraglide message files and editor schemas carry it) is never translated, whatever its value: it is written to every target byte-identical to the source and counted as skipped with reason `json_schema` — see [Keys that are never translated](#keys-that-are-never-translated)
+- **FormatJS**: message ids, every descriptor field other than `defaultMessage` (`description`, source locations) copied from the source, indentation, trailing newlines
 - **YAML**: comments, anchors, flow/block style
 - **PO**: translator comments, flags, plural forms, msgctxt
 - **Android XML**: `translatable="false"` attributes, comments, string-arrays, plurals
@@ -122,6 +124,42 @@ All parsers preserve format-specific metadata:
 - **TOML**: `#` comments, blank lines between sections, key order within a section, per-value quote style (double-quoted vs literal single-quoted), irregular whitespace around `=`, and every byte outside a replaced string literal round-trip verbatim via span-surgical reconstruct. Multi-line triple-quoted strings are passed through as-is (not translated).
 - **Properties**: comments, Unicode escapes (`\uXXXX`), line continuations, separator style. A trailing backslash continues the line only when the run of backslashes ending it is odd, so a value ending in a literal `\` (written as `\\`) round-trips instead of swallowing the next entry.
 - **Laravel PHP arrays**: PHPDoc/line/block comments, quote style (single vs double), trailing commas, irregular whitespace, and every byte outside a replaced string literal round-trip verbatim. Span-surgical reconstruct — the AST is used for string-literal offsets only, never reprinted. Allowlist rejects double-quoted interpolation (`"Hello $name"`), heredoc, nowdoc, and string concatenation; Laravel pipe-pluralization values (`|{n}` / `|[n,m]` / `|[n,*]`) are excluded from the translation batch and counted separately in `deepl sync status`.
+
+### FormatJS extracted messages
+
+`formatjs extract` (react-intl) writes one object per message id:
+
+```json
+{
+  "checkout.pay": {
+    "defaultMessage": "Pay {amount}",
+    "description": "Button that submits the payment form"
+  },
+  "checkout.title": {
+    "defaultMessage": "Checkout"
+  }
+}
+```
+
+Point a `formatjs` bucket at that file:
+
+```yaml
+buckets:
+  formatjs:
+    include:
+      - "lang/en.json"
+```
+
+Only `defaultMessage` is translated. A `description` is never sent as text to translate: it is sent as that message's `context`, so the API can tell a "Save" button from a "Save" heading, and it is written to every target exactly as the source has it. The same goes for every other descriptor field, such as the source locations `--extract-source-location` adds. A description that is an object (FormatJS allows one) is sent as its JSON text. The targets keep the extraction shape (`lang/de.json` above), ready for `formatjs compile`.
+
+Because the API applies `context` to every text in a request, messages with a description are translated one request per message (up to `sync.concurrency` at a time), and messages without one go in ordinary batches. `--batch` sends messages in plain batches without their descriptions (a run with exactly one message to translate still sends its description). A `context.overrides` entry for a message id replaces its description. Changing only a description does not re-translate the message, since the source hash covers `defaultMessage` alone; use `--force` to re-translate after rewording descriptions.
+
+The bucket expects the default `formatjs extract` format (no `--format` formatter). A file in which any message lacks a string `defaultMessage` is refused with exit code 6, naming the message id, rather than being guessed at; use the `json` format for plain JSON message files.
+
+**Projects with a `json` bucket over extraction output.** The `json` format translates every string it finds, descriptions included, and keeps doing so: it does not detect the shape, so a JSON file that merely contains a `defaultMessage` key is unaffected. When every entry of a file in a `json` bucket has the extraction shape, sync prints a one-line hint (once per bucket) suggesting the `formatjs` bucket. Renaming the bucket key from `json` to `formatjs` changes the lockfile keys from `checkout.pay.defaultMessage` / `checkout.pay.description` to `checkout.pay`, and then:
+
+- until the next sync, `deepl sync --frozen` reports drift (the lockfile still holds the old keys) and writes nothing;
+- the next `deepl sync` re-translates nothing: each target's existing `defaultMessage` translation is carried forward, the translated descriptions are replaced by the source descriptions, and the old keys leave the lockfile. `--frozen` passes again afterwards.
 
 The sync engine also supports **multi-locale formats** where all locales are stored in a single file (e.g., Apple `.xcstrings`). For these formats, the engine automatically serializes locale writes to prevent race conditions and passes the locale to the parser so it can scope extract/reconstruct operations to the correct locale section.
 
@@ -368,7 +406,7 @@ context:
 
 #### `buckets`
 
-Each bucket maps a format name to a set of file patterns. The format name must be one of: `json`, `yaml`, `toml`, `po`, `android_xml`, `ios_strings`, `xcstrings`, `arb`, `xliff`, `properties`, `laravel_php`. The name is not checked at config load: `deepl sync` exits 6 (`ValidationError`, `No parser for format …`) on a bucket with any other name, while `status`, `validate`, `export`, `push` and `pull` skip it.
+Each bucket maps a format name to a set of file patterns. The format name must be one of: `json`, `formatjs`, `yaml`, `toml`, `po`, `android_xml`, `ios_strings`, `xcstrings`, `arb`, `xliff`, `properties`, `laravel_php`. The name is not checked at config load: `deepl sync` exits 6 (`ValidationError`, `No parser for format …`) on a bucket with any other name, while `status`, `validate`, `export`, `push` and `pull` skip it.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
@@ -769,7 +807,7 @@ deepl sync init [OPTIONS]
 |------|-------------|
 | `--source-locale <code>` | Source locale code |
 | `--target-locales <codes>` | Target locales (comma-separated) |
-| `--file-format <type>` | File format (choices: `json`, `yaml`, `toml`, `po`, `android_xml`, `ios_strings`, `xcstrings`, `arb`, `xliff`, `properties`, `laravel_php`) |
+| `--file-format <type>` | File format (choices: `json`, `formatjs`, `yaml`, `toml`, `po`, `android_xml`, `ios_strings`, `xcstrings`, `arb`, `xliff`, `properties`, `laravel_php`) |
 | `--path <pattern>` | Source file path or glob pattern |
 | `--sync-config <path>` | Path to `.deepl-sync.yaml` (default: auto-detect) |
 
@@ -801,11 +839,12 @@ In non-TTY environments (CI, piped shells), all four flags are required, since t
 
 **Auto-detection:**
 
-The init wizard scans your project for known i18n patterns. Detection is filesystem-only — no package manifests are parsed. Patterns listed with a **marker** require that file to exist at the repo root; the marker is a plain existence check that disambiguates ecosystems whose file layout alone is not unique (e.g., `.arb` is Flutter-specific but the detector adds `pubspec.yaml` as a safety net; `.php` in a `lang/` directory is unambiguous only when paired with `composer.json`).
+The init wizard scans your project for known i18n patterns. No package manifests are parsed; the only file content read is that of a candidate `.json` file, which decides between the FormatJS and JSON rows. Patterns listed with a **marker** require that file to exist at the repo root; the marker is a plain existence check that disambiguates ecosystems whose file layout alone is not unique (e.g., `.arb` is Flutter-specific but the detector adds `pubspec.yaml` as a safety net; `.php` in a `lang/` directory is unambiguous only when paired with `composer.json`).
 
 | Framework | Detection signal | Marker | Suggested config |
 |-----------|-----------------|--------|-----------------|
-| i18next / react-intl / vue-i18n / next-intl | `locales/en.json`, `locales/en/*.json`, or `i18n/en.json` | — | JSON bucket (flat vs dir-per-locale emit distinct bucket patterns; when both layouts coexist the dir-per-locale form is preferred) |
+| react-intl / FormatJS | `lang/en.json`, `src/lang/en.json`, `locales/en.json`, or `i18n/en.json` whose every entry has the `formatjs extract` shape | — | `formatjs` bucket (listed first when found) |
+| i18next / vue-i18n / next-intl | `locales/en.json`, `locales/en/*.json`, or `i18n/en.json` that is not `formatjs extract` output | — | JSON bucket (flat vs dir-per-locale emit distinct bucket patterns; when both layouts coexist the dir-per-locale form is preferred) |
 | Rails canonical | `config/locales/en.yml` (or `.yaml`) | — | YAML bucket |
 | Rails namespaced | `config/locales/**/en.yml` (or `.yaml`) — engines, concerns, per-namespace splits | — | YAML bucket (preserves namespace dir in `include:`) |
 | Generic YAML (Hugo, Symfony, etc.) | `locales/en.yaml`, `locales/en.yml`, `i18n/en.yaml`, or `i18n/en.yml` | — | YAML bucket |

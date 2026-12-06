@@ -9,12 +9,13 @@
  * key as translated, so `status` reports the locale complete, `--frozen` passes,
  * and no later run revisits the string.
  *
- * The contract is therefore the same for all eleven formats regardless of how
+ * The contract is therefore the same for all twelve formats regardless of how
  * each one writes: every entry handed to `reconstruct` is readable back out.
  */
 
 import { AndroidXmlFormatParser } from '../../../src/formats/android-xml';
 import { ArbFormatParser } from '../../../src/formats/arb';
+import { FormatJsFormatParser } from '../../../src/formats/formatjs';
 import { IosStringsFormatParser } from '../../../src/formats/ios-strings';
 import { JsonFormatParser } from '../../../src/formats/json';
 import { PhpArraysFormatParser } from '../../../src/formats/php-arrays';
@@ -183,6 +184,16 @@ const CASES: InsertCase[] = [
     label: 'ARB',
     parser: () => new ArbFormatParser(),
     target: '{\n  "greeting": "Hola"\n}\n',
+    existingKey: 'greeting',
+    existingTranslation: 'Hola',
+    newKey: 'added',
+    newSource: 'Translate me',
+    newTranslation: 'Traduceme',
+  },
+  {
+    label: 'FormatJS',
+    parser: () => new FormatJsFormatParser(),
+    target: '{\n  "greeting": {\n    "defaultMessage": "Hola"\n  }\n}\n',
     existingKey: 'greeting',
     existingTranslation: 'Hola',
     newKey: 'added',

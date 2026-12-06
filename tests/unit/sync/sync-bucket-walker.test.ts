@@ -180,6 +180,73 @@ describe('walkBuckets', () => {
     });
   });
 
+  describe('FormatJS hint for a json bucket', () => {
+    const FORMATJS =
+      '{"app.save": {"defaultMessage": "Save", "description": "Toolbar button"}}';
+    let warn: jest.SpyInstance;
+    let run = 0;
+
+    beforeEach(() => {
+      warn = jest.spyOn(Logger, 'warn').mockImplementation(() => undefined);
+      run++;
+    });
+
+    afterEach(() => {
+      warn.mockRestore();
+    });
+
+    // A distinct config path per test: the hint is said once per bucket of a
+    // given configuration per process.
+    const config = (buckets?: ResolvedSyncConfig['buckets']) =>
+      makeConfig({
+        configPath: `/test-${run}/.deepl-sync.yaml`,
+        ...(buckets && { buckets }),
+      });
+
+    const hints = () =>
+      warn.mock.calls.filter((c) => String(c[0]).includes('formatjs'));
+
+    it('points a json bucket over formatjs extract output at the formatjs format, once', async () => {
+      mockFg.mockResolvedValue([
+        '/test/lang/en.json',
+        '/test/lang/extra.json',
+      ] as never);
+      mockReadFile.mockResolvedValue(FORMATJS);
+
+      const result = await collect(walkBuckets(config(), makeRegistry()));
+
+      expect(result).toHaveLength(2);
+      expect(hints()).toHaveLength(1);
+      const message = String(hints()[0]![0]);
+      expect(message).toContain('Bucket "json"');
+      expect(message).toContain('lang/en.json');
+      expect(message).toContain('description');
+      expect(message).not.toContain('\n');
+    });
+
+    it('escapes control characters in the file name it names', async () => {
+      mockFg.mockResolvedValue(['/test/lang/en\nWARN forged.json'] as never);
+      mockReadFile.mockResolvedValue(FORMATJS);
+
+      await collect(walkBuckets(config(), makeRegistry()));
+
+      const message = String(hints()[0]![0]);
+      expect(message).toContain('lang/en?WARN forged.json');
+      expect(message).not.toContain('\n');
+    });
+
+    it('says nothing for plain JSON, even with a defaultMessage key', async () => {
+      mockFg.mockResolvedValue(['/test/locales/en.json'] as never);
+      mockReadFile.mockResolvedValue(
+        '{"nav": {"defaultMessage": "Home", "title": "Title"}}'
+      );
+
+      await collect(walkBuckets(config(), makeRegistry()));
+
+      expect(hints()).toHaveLength(0);
+    });
+  });
+
   it('calls fast-glob with followSymbolicLinks:false (symlink-exfil defense)', async () => {
     mockFg.mockResolvedValue([] as never);
     await collect(walkBuckets(makeConfig(), makeRegistry()));

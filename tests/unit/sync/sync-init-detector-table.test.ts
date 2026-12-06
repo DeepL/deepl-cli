@@ -55,6 +55,24 @@ function resolveBucketPattern(
 }
 
 describe('DETECTION_PATTERNS table-driven harness', () => {
+  describe('FormatJS', () => {
+    it.each(['lang/en.json', 'src/lang/en.json', 'locales/en.json'])(
+      '%s → bucket pattern matches source and target',
+      (source) => {
+        const entry = findEntry((p) => p.format === 'formatjs');
+        expect(micromatch.isMatch(source, entry.globs)).toBe(true);
+        const { pattern } = resolveBucketPattern(entry, source);
+        expect(pattern).toBe(source);
+        const dir = source.substring(0, source.lastIndexOf('/'));
+        for (const target of TARGET_LOCALES) {
+          expect(resolveTargetPath(source, 'en', target)).toBe(
+            `${dir}/${target}.json`
+          );
+        }
+      }
+    );
+  });
+
   describe('JSON', () => {
     it('flat layout: locales/en.json → bucket pattern matches source and target', () => {
       const entry = findEntry(

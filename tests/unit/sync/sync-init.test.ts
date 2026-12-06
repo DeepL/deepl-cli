@@ -419,6 +419,103 @@ describe('sync-init', () => {
       });
     });
 
+    describe('FormatJS auto-detect', () => {
+      const extraction = JSON.stringify(
+        {
+          'app.greeting': {
+            defaultMessage: 'Hello',
+            description: 'Dashboard greeting',
+          },
+          'app.save': { defaultMessage: 'Save' },
+        },
+        null,
+        2
+      );
+
+      function serve(files: Record<string, string>): void {
+        for (const [rel, content] of Object.entries(files)) {
+          fs.mkdirSync(path.dirname(path.join(testDir, rel)), {
+            recursive: true,
+          });
+          fs.writeFileSync(path.join(testDir, rel), content);
+        }
+        mockFg.mockImplementation(async (patterns) => {
+          const arr = Array.isArray(patterns) ? patterns : [patterns];
+          return Object.keys(files).filter((rel) => arr.includes(rel));
+        });
+      }
+
+      it('proposes formatjs first for formatjs extract output in lang/en.json', async () => {
+        serve({ 'lang/en.json': extraction });
+
+        const result = await detectI18nFiles(testDir);
+
+        expect(result[0]).toEqual({
+          format: 'formatjs',
+          sourceLocale: 'en',
+          pattern: 'lang/en.json',
+          keyCount: 2,
+        });
+        expect(result.some((p) => p.format === 'json')).toBe(false);
+      });
+
+      it('proposes formatjs, not json, for extraction output at locales/en.json', async () => {
+        serve({ 'locales/en.json': extraction });
+
+        const result = await detectI18nFiles(testDir);
+
+        expect(result.map((p) => p.format)).toEqual(['formatjs']);
+        expect(result[0]!.pattern).toBe('locales/en.json');
+      });
+
+      it('keeps plain JSON at locales/en.json as json', async () => {
+        serve({
+          'locales/en.json': JSON.stringify({
+            nav: { defaultMessage: 'Home', title: 'Title' },
+          }),
+        });
+
+        const result = await detectI18nFiles(testDir);
+
+        expect(result.map((p) => p.format)).toEqual(['json']);
+      });
+
+      it('still proposes json for a candidate it cannot read, as before', async () => {
+        fs.mkdirSync(path.join(testDir, 'locales'), { recursive: true });
+        fs.writeFileSync(path.join(testDir, 'real.json'), extraction);
+        fs.symlinkSync(
+          path.join(testDir, 'real.json'),
+          path.join(testDir, 'locales', 'en.json')
+        );
+        mockFg.mockImplementation(async (patterns) => {
+          const arr = Array.isArray(patterns) ? patterns : [patterns];
+          return arr.includes('locales/en.json') ? ['locales/en.json'] : [];
+        });
+
+        const result = await detectI18nFiles(testDir);
+
+        expect(result.map((p) => [p.format, p.keyCount])).toEqual([
+          ['json', 0],
+        ]);
+      });
+
+      it('picks the extraction file when another candidate path is plain JSON', async () => {
+        serve({
+          'locales/en.json': JSON.stringify({ greeting: 'Hello' }),
+          'src/lang/en.json': extraction,
+        });
+
+        const result = await detectI18nFiles(testDir);
+
+        expect(result.find((p) => p.format === 'formatjs')!.pattern).toBe(
+          'src/lang/en.json'
+        );
+        expect(result.find((p) => p.format === 'json')!.pattern).toBe(
+          'locales/en.json'
+        );
+      });
+    });
+
     describe('JSON nested-over-flat precedence', () => {
       it('prefers dir-per-locale when both layouts coexist', async () => {
         const flatDir = path.join(testDir, 'locales');

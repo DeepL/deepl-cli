@@ -9,6 +9,7 @@ import {
   createDefaultRegistry,
   type FormatRegistry,
 } from '../formats/index.js';
+import { isFormatJsExtraction } from '../formats/formatjs.js';
 
 export interface DetectedProject {
   format: string;
@@ -50,9 +51,38 @@ export interface DetectionPattern {
    * is true.
    */
   multiLocale?: boolean;
+  /**
+   * Optional test on a matched file's content, for layouts that two formats
+   * share; `undefined` means the file could not be read. Matches it rejects are
+   * passed over, and the pattern is not reported if none remains. FormatJS
+   * extraction output and plain JSON both live at paths like `locales/en.json`.
+   */
+  matchesContent?: (content: string | undefined) => boolean;
 }
 
+const isFormatJsFile = (content: string | undefined): boolean =>
+  content !== undefined && isFormatJsExtraction(content);
+
+const isPlainJson = (content: string | undefined): boolean =>
+  content === undefined || !isFormatJsExtraction(content);
+
 export const DETECTION_PATTERNS: DetectionPattern[] = [
+  // FormatJS: `formatjs extract --out-file lang/en.json` (react-intl). The path
+  // alone is ambiguous with plain JSON, so the file must have the extraction
+  // shape; first, because that shape is unambiguous where it does match.
+  {
+    globs: [
+      'lang/en.json',
+      'src/lang/en.json',
+      'locales/en.json',
+      'i18n/en.json',
+    ],
+    format: 'formatjs',
+    sourceLocale: 'en',
+    patternTemplate: '{dir}/{locale}.json',
+    localeInPath: true,
+    matchesContent: isFormatJsFile,
+  },
   // JSON dir-per-locale layout (namespaced i18next, e.g. `locales/en/common.json`).
   // The template is a glob — not a single file path — because the locale directory
   // holds multiple namespaced files. `{locale}` substitutes the locale directory;
@@ -68,6 +98,7 @@ export const DETECTION_PATTERNS: DetectionPattern[] = [
     sourceLocale: 'en',
     patternTemplate: 'locales/{locale}/*.json',
     localeInPath: true,
+    matchesContent: isPlainJson,
   },
   // JSON flat layout — one file per locale at `locales/en.json` or `i18n/en.json`.
   // Split from the dir-per-locale layout above so the generated bucket pattern
@@ -78,6 +109,7 @@ export const DETECTION_PATTERNS: DetectionPattern[] = [
     sourceLocale: 'en',
     patternTemplate: '{dir}/{locale}.json',
     localeInPath: true,
+    matchesContent: isPlainJson,
   },
   // YAML is split by extension so the generated `include:` pattern keeps the
   // original suffix. A single-entry template with `.yaml` hardcoded would
@@ -285,8 +317,20 @@ export async function detectI18nFiles(
       absolute: false,
     });
 
-    if (matches.length > 0) {
-      const firstMatch = matches[0]!;
+    const firstMatch = pattern.matchesContent
+      ? matches.find((match) => {
+          let content: string | undefined;
+          try {
+            // SECURITY: reject symlinks, as for the key-count read below.
+            content = safeReadFileSync(path.join(rootDir, match), 'utf-8');
+          } catch {
+            content = undefined;
+          }
+          return pattern.matchesContent!(content);
+        })
+      : matches[0];
+
+    if (firstMatch !== undefined) {
       let keyCount = 0;
 
       try {
@@ -296,7 +340,9 @@ export async function detectI18nFiles(
         // expose unrelated file content in extractor error messages.
         const content = safeReadFileSync(fullPath, 'utf-8');
         registry ??= await createDefaultRegistry();
-        const parser = registry.getParser(path.extname(firstMatch));
+        const parser =
+          registry.getParserByFormatKey(pattern.format) ??
+          registry.getParser(path.extname(firstMatch));
         if (parser) {
           keyCount = parser.extract(content).length;
         }

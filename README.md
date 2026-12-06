@@ -9,7 +9,7 @@
 ## 🌟 Key Features
 
 - **🌍 Translation** - High-quality translation using DeepL's next-gen LLM
-- **🔄 Continuous Localization (`deepl sync`)** - Incremental i18n file sync with 11 format parsers
+- **🔄 Continuous Localization (`deepl sync`)** - Incremental i18n file sync with 12 format parsers
 - **📄 Document Translation** - Translate PDF, DOCX, PPTX, XLSX with formatting preservation
 - **🎙️ Voice Translation (Pro/Enterprise)** - Real-time speech translation via WebSocket streaming (Voice API)
 - **👀 Watch Mode** - Real-time file watching with auto-translation
@@ -809,7 +809,7 @@ Automatic WebSocket reconnection is enabled by default (up to 3 attempts). Disab
 
 ### Continuous Localization (`deepl sync`)
 
-Incremental i18n translation engine: scans your source locale files, diffs them against `.deepl-sync.lock`, translates only new and changed strings, and writes format-preserving target files. Supports 11 formats: JSON, YAML, TOML, Gettext PO, Android XML, iOS Strings, Xcode String Catalog (`.xcstrings`), ARB, XLIFF, Java Properties, and Laravel PHP arrays.
+Incremental i18n translation engine: scans your source locale files, diffs them against `.deepl-sync.lock`, translates only new and changed strings, and writes format-preserving target files. Supports 12 formats: JSON, FormatJS (`formatjs extract` output), YAML, TOML, Gettext PO, Android XML, iOS Strings, Xcode String Catalog (`.xcstrings`), ARB, XLIFF, Java Properties, and Laravel PHP arrays.
 
 ```bash
 # One-time setup - generates .deepl-sync.yaml (framework auto-detection)
@@ -1644,7 +1644,7 @@ Service Layer (Translation, Write, Voice, VoiceStreamSession, Batch, Watch,
                FileTranslation, StructuredFileTranslation, GitHooks, Usage,
                Detect, Languages)
            ↓                         ↓
-Sync Engine (src/sync —        Format Parsers (src/formats — 11 i18n formats)
+Sync Engine (src/sync —        Format Parsers (src/formats — 12 i18n formats)
   incl. TmsClient)
            ↓                         ↓
 API Client (Translate, Write, Glossary, Document, Voice,
@@ -1659,7 +1659,7 @@ Storage (node:sqlite Cache, Config) + Static Data (src/data — language registr
 - **Write Service** — grammar, style, and tone suggestions
 - **Voice Service** — real-time speech translation over WebSocket
 - **Sync Engine** — continuous localization: scan, diff, translate, write, lock
-- **Format Parsers** — 11 i18n parsers (JSON, YAML, TOML, PO, Android XML, iOS Strings, xcstrings, ARB, XLIFF, Properties, Laravel PHP) with format-preserving reconstruct
+- **Format Parsers** — 12 i18n parsers (JSON, FormatJS, YAML, TOML, PO, Android XML, iOS Strings, xcstrings, ARB, XLIFF, Properties, Laravel PHP) with format-preserving reconstruct
 - **Batch Service** — parallel multi-file translation
 - **Watch Service** — file watching with debouncing
 - **Glossary Service** — glossary management and application

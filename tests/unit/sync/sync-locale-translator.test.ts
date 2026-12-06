@@ -2095,4 +2095,139 @@ describe('LocaleTranslator', () => {
       expect(result.fileResult.failed).toBe(0);
     });
   });
+
+  describe('context from the source file (FormatJS descriptions)', () => {
+    const fileContexts = new Map<string, KeyContext>([
+      [
+        'app.save',
+        {
+          key: 'app.save',
+          context: 'Toolbar button that saves the document',
+          occurrences: 0,
+          fromSourceFile: true,
+        },
+      ],
+      [
+        'app.cancel',
+        {
+          key: 'app.cancel',
+          context: 'Dialog button that discards changes',
+          occurrences: 0,
+          fromSourceFile: true,
+        },
+      ],
+    ]);
+    const diffs = () => [
+      makeDiff('app.save', 'Save'),
+      makeDiff('app.cancel', 'Cancel'),
+      makeDiff('app.title', 'Title'),
+    ];
+
+    it('sends each key with its own context instead of a section context', async () => {
+      const { mock, calls } = captureTranslateBatch([
+        'Speichern',
+        'Abbrechen',
+        'Titel',
+      ]);
+
+      const result = await makeTranslator(mock, makeConfig()).translate(
+        makeCtx(diffs(), fileContexts)
+      );
+
+      const byText = new Map(calls.map((c) => [c.texts.join('|'), c.opts]));
+      expect(byText.get('Save')?.context).toBe(
+        'Toolbar button that saves the document'
+      );
+      expect(byText.get('Cancel')?.context).toBe(
+        'Dialog button that discards changes'
+      );
+      expect(byText.get('Title')?.context).toBeUndefined();
+      expect(calls.some((c) => c.opts.context?.includes('section'))).toBe(
+        false
+      );
+      expect([...result.contextSentKeys].sort()).toEqual([
+        'app.cancel',
+        'app.save',
+      ]);
+    });
+
+    it('lets a config override replace the file context', async () => {
+      const { mock, calls } = captureTranslateBatch(['S', 'A', 'T']);
+
+      await makeTranslator(
+        mock,
+        makeConfig({
+          context: { enabled: false, overrides: { 'app.save': 'Override' } },
+        })
+      ).translate(makeCtx(diffs(), fileContexts));
+
+      const save = calls.find((c) => c.texts.join('|') === 'Save');
+      expect(save?.opts.context).toBe('Override');
+    });
+
+    it('sends no context under --batch', async () => {
+      const { mock, calls } = captureTranslateBatch(['S', 'A', 'T']);
+
+      await makeTranslator(mock, makeConfig(), true).translate(
+        makeCtx(diffs(), fileContexts)
+      );
+
+      expect(calls).toHaveLength(1);
+      expect(calls[0]!.opts.context).toBeUndefined();
+    });
+
+    describe('for a locale whose target file lacks the keys', () => {
+      const currentDiffs = (): SyncDiff[] =>
+        diffs().map((d) => ({ ...d, status: 'current' as const }));
+
+      it('sends each key with its own context', async () => {
+        const { mock, calls } = captureTranslateBatch([]);
+
+        const result = await makeTranslator(mock, makeConfig()).translate(
+          makeCtx(currentDiffs(), fileContexts)
+        );
+
+        const byText = new Map(calls.map((c) => [c.texts.join('|'), c.opts]));
+        expect(byText.get('Save')?.context).toBe(
+          'Toolbar button that saves the document'
+        );
+        expect(byText.get('Cancel')?.context).toBe(
+          'Dialog button that discards changes'
+        );
+        expect(byText.get('Title')?.context).toBeUndefined();
+        expect([...result.contextSentKeys].sort()).toEqual([
+          'app.cancel',
+          'app.save',
+        ]);
+        expect(result.fileResult.translated).toBe(3);
+      });
+
+      it('lets a config override replace the file context', async () => {
+        const { mock, calls } = captureTranslateBatch([]);
+
+        await makeTranslator(
+          mock,
+          makeConfig({
+            context: { enabled: false, overrides: { 'app.save': 'Override' } },
+          })
+        ).translate(makeCtx(currentDiffs(), fileContexts));
+
+        const save = calls.find((c) => c.texts.join('|') === 'Save');
+        expect(save?.opts.context).toBe('Override');
+      });
+
+      it('sends no context under --batch', async () => {
+        const { mock, calls } = captureTranslateBatch([]);
+
+        const result = await makeTranslator(mock, makeConfig(), true).translate(
+          makeCtx(currentDiffs(), fileContexts)
+        );
+
+        const withTexts = calls.filter((c) => c.texts.length > 0);
+        expect(withTexts).toHaveLength(1);
+        expect(withTexts[0]!.opts.context).toBeUndefined();
+        expect(result.contextSentKeys.size).toBe(0);
+      });
+    });
+  });
 });
