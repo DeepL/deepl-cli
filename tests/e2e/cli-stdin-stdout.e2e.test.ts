@@ -106,11 +106,8 @@ describe('CLI Stdin/Stdout E2E', () => {
         { apiKey: 'test-key:fx' }
       );
 
-      expect(result.status).toBeGreaterThan(0);
-      // Errors should be in output (stderr or stdout)
-      expect(result.output).toMatch(
-        /error|not found|enoent|authentication|api/i
-      );
+      expect(result.status).toBe(6);
+      expect(result.output).toContain('File not found: nonexistent-file.txt');
     });
 
     it('should write missing API key error to stderr', () => {
@@ -223,7 +220,7 @@ describe('CLI Stdin/Stdout E2E', () => {
         apiKey: 'test-key',
       });
 
-      expect(result.status).toBeGreaterThan(0);
+      expect(result.status).toBe(6);
     });
 
     it('should exit with non-zero for missing required options', () => {

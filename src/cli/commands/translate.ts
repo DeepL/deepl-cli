@@ -7,6 +7,7 @@ import { GlossaryService } from '../../services/glossary.js';
 import { ConfigService } from '../../storage/config.js';
 import { ValidationError } from '../../utils/errors.js';
 import { isFilePath } from './translate/translate-utils.js';
+import { assertNoMissingFileInput } from '../../utils/file-input.js';
 import { TextTranslationHandler } from './translate/text-translation-handler.js';
 import { FileTranslationHandler } from './translate/file-translation-handler.js';
 import { DirectoryTranslationHandler } from './translate/directory-translation-handler.js';
@@ -84,6 +85,10 @@ export class TranslateCommand {
       ) {
         throw error;
       }
+    }
+
+    if (!stats) {
+      assertNoMissingFileInput(textOrPath);
     }
 
     if (isFilePath(textOrPath, stats, this.ctx.fileTranslationService)) {

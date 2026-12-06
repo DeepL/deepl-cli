@@ -10,6 +10,7 @@ import {
   applyGlossarySourceLang,
   hasGlossarySelection,
 } from '../../utils/glossary-params.js';
+import { assertNoMissingFileInput } from '../../utils/file-input.js';
 
 export function registerTranslate(program: Command, deps: ServiceDeps): void {
   const { handleError } = deps;
@@ -313,6 +314,9 @@ Examples:
               !isDir &&
               fs.existsSync(text) &&
               fs.statSync(text).isFile();
+            if (text && !isDir && !isFile) {
+              assertNoMissingFileInput(text);
+            }
 
             // A dry run reports a command as runnable, so it rejects whatever the
             // real run rejects locally. Which extended-tier arms hold depends on the

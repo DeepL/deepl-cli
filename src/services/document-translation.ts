@@ -14,6 +14,7 @@ import {
 } from '../types/index.js';
 import { safeReadFile } from '../utils/safe-read-file.js';
 import { ValidationError, NetworkError } from '../utils/errors.js';
+import { DOCUMENT_EXTENSIONS } from '../utils/file-input.js';
 
 interface NodeErrno extends Error {
   code?: string;
@@ -42,22 +43,7 @@ export const MAX_DOCUMENT_FILE_SIZE = 30 * 1024 * 1024; // 30 MB
 
 export class DocumentTranslationService {
   private client: DeepLClient;
-  private supportedExtensions = [
-    '.pdf',
-    '.docx',
-    '.doc',
-    '.pptx',
-    '.xlsx',
-    '.txt',
-    '.html',
-    '.htm',
-    '.xlf',
-    '.xliff',
-    '.srt',
-    '.jpg',
-    '.jpeg',
-    '.png',
-  ];
+  private supportedExtensions = DOCUMENT_EXTENSIONS;
 
   // Polling configuration
   private readonly INITIAL_POLL_INTERVAL = 1000; // 1 second

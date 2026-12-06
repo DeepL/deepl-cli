@@ -222,6 +222,8 @@ Translate text directly, from stdin, from files, or entire directories. Supports
 
 **Note:** When reading from stdin or translating files, omit the text argument.
 
+**Missing files:** an argument that reads as a file path but names no existing file fails with `File not found: <path>` (exit 6) before any API request. It reads as a path when it ends in an extension the CLI translates as a file or document (`.txt`, `.md`, `.json`, `.yaml`, `.yml`, `.pdf`, `.docx`, `.pptx`, `.xlsx`, `.html`, `.srt`, `.xliff`, images, …) and either has no whitespace (`report.pdf`, `docs/guide.docx`) or starts like a path (`/`, `./`, `../`, `~/`, `C:\`). Other text, including text with a slash such as `and/or`, is translated. To translate a string such as `report.pdf` literally, pipe it on stdin.
+
 #### Options
 
 **Target Language:**
@@ -723,7 +725,7 @@ deepl w [OPTIONS] TEXT        # alias
 
 Enhance text quality with AI-powered grammar checking, style improvement, and tone adjustment. Supports 14 target languages.
 
-**File Detection:** The command automatically detects if the text argument is a file path. If a file exists at that path, it operates on the file; otherwise, it treats the argument as text to improve.
+**File Detection:** The command automatically detects if the text argument is a file path. If a file exists at that path, it operates on the file; otherwise, it treats the argument as text to improve, unless it reads as a file path (see [translate](#translate), "Missing files"), in which case it fails with `File not found: <path>` (exit 6) without calling the API.
 
 #### Options
 
@@ -965,7 +967,7 @@ deepl c [OPTIONS] TEXT        # alias
 
 Fixes spelling and grammar only, avoiding the broader rewording that `deepl write` performs. Uses the Write API's `/v2/write/correct` endpoint. Supports the same 14 target languages as `write`.
 
-**File Detection:** The command automatically detects if the text argument is a file path. If a file exists at that path, it operates on the file; otherwise, it treats the argument as text to correct.
+**File Detection:** The command automatically detects if the text argument is a file path. If a file exists at that path, it operates on the file; otherwise, it treats the argument as text to correct, unless it reads as a file path (see [translate](#translate), "Missing files"), in which case it fails with `File not found: <path>` (exit 6) without calling the API.
 
 #### Options
 

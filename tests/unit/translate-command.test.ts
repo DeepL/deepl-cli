@@ -1765,7 +1765,7 @@ describe('TranslateCommand', () => {
   });
 
   describe('isFilePath() - cross-platform path detection (Issue #4)', () => {
-    it('should detect Windows paths with backslashes (C:\\Users\\file.txt)', async () => {
+    it('should recognise a missing Windows path with backslashes as a path (C:\\Users\\file.txt)', async () => {
       const fs = jest.requireActual('fs');
       jest.spyOn(fs, 'existsSync').mockReturnValue(false);
 
@@ -1780,20 +1780,21 @@ describe('TranslateCommand', () => {
         .fileTranslationService;
       jest.spyOn(mockFileService, 'isSupportedFile').mockReturnValue(true);
 
-      await translateCommand.translate('C:\\Users\\Documents\\file.txt', {
-        to: 'es',
-        output: '/out.txt',
-      });
+      // A path that does not exist is reported as missing rather than
+      // translated as text.
+      await expect(
+        translateCommand.translate('C:\\Users\\Documents\\file.txt', {
+          to: 'es',
+          output: '/out.txt',
+        })
+      ).rejects.toThrow(`File not found: ${'C:\\Users\\Documents\\file.txt'}`);
 
-      expect(spy).toHaveBeenCalledWith(
-        'C:\\Users\\Documents\\file.txt',
-        { to: 'es', output: '/out.txt' },
-        null
-      );
+      expect(spy).not.toHaveBeenCalled();
+      expect(mockTranslationService.translate).not.toHaveBeenCalled();
       spy.mockRestore();
     });
 
-    it('should detect Unix paths with forward slashes (/home/user/file.txt)', async () => {
+    it('should recognise a missing Unix path with forward slashes as a path (/home/user/file.txt)', async () => {
       const fs = jest.requireActual('fs');
       jest.spyOn(fs, 'existsSync').mockReturnValue(false);
 
@@ -1805,17 +1806,47 @@ describe('TranslateCommand', () => {
         .fileTranslationService;
       jest.spyOn(mockFileService, 'isSupportedFile').mockReturnValue(true);
 
-      await translateCommand.translate('/home/user/documents/file.txt', {
-        to: 'es',
-        output: '/out.txt',
+      // A path that does not exist is reported as missing rather than
+      // translated as text.
+      await expect(
+        translateCommand.translate('/home/user/documents/file.txt', {
+          to: 'es',
+          output: '/out.txt',
+        })
+      ).rejects.toThrow(`File not found: ${'/home/user/documents/file.txt'}`);
+
+      expect(spy).not.toHaveBeenCalled();
+      expect(mockTranslationService.translate).not.toHaveBeenCalled();
+      spy.mockRestore();
+    });
+
+    it.each(['report.pdf', '/nonexistent/file.pdf', 'nonexistent.txt'])(
+      'should report a missing %s as not found without calling the API',
+      async (input) => {
+        const fs = jest.requireActual('fs');
+        jest.spyOn(fs, 'existsSync').mockReturnValue(false);
+
+        await expect(
+          translateCommand.translate(input, { to: 'es' })
+        ).rejects.toThrow(`File not found: ${input}`);
+        expect(mockTranslationService.translate).not.toHaveBeenCalled();
+      }
+    );
+
+    it('should still translate text that contains a slash (and/or)', async () => {
+      const fs = jest.requireActual('fs');
+      jest.spyOn(fs, 'existsSync').mockReturnValue(false);
+      (mockTranslationService.translate as jest.Mock).mockResolvedValueOnce({
+        text: 'y/o',
       });
 
-      expect(spy).toHaveBeenCalledWith(
-        '/home/user/documents/file.txt',
-        { to: 'es', output: '/out.txt' },
-        null
+      await translateCommand.translate('and/or', { to: 'es' });
+
+      expect(mockTranslationService.translate).toHaveBeenCalledWith(
+        'and/or',
+        expect.anything(),
+        expect.anything()
       );
-      spy.mockRestore();
     });
 
     it('should NOT treat URLs as file paths (http://example.com/file.txt)', async () => {
@@ -1871,7 +1902,7 @@ describe('TranslateCommand', () => {
       );
     });
 
-    it('should detect relative Windows paths (folder\\file.txt)', async () => {
+    it('should recognise a missing relative Windows path as a path (folder\\file.txt)', async () => {
       const fs = jest.requireActual('fs');
       jest.spyOn(fs, 'existsSync').mockReturnValue(false);
 
@@ -1883,20 +1914,18 @@ describe('TranslateCommand', () => {
         .fileTranslationService;
       jest.spyOn(mockFileService, 'isSupportedFile').mockReturnValue(true);
 
-      await translateCommand.translate('folder\\subfolder\\file.txt', {
-        to: 'es',
-        output: '/out.txt',
-      });
+      await expect(
+        translateCommand.translate('folder\\subfolder\\file.txt', {
+          to: 'es',
+          output: '/out.txt',
+        })
+      ).rejects.toThrow(`File not found: ${'folder\\subfolder\\file.txt'}`);
 
-      expect(spy).toHaveBeenCalledWith(
-        'folder\\subfolder\\file.txt',
-        { to: 'es', output: '/out.txt' },
-        null
-      );
+      expect(spy).not.toHaveBeenCalled();
       spy.mockRestore();
     });
 
-    it('should detect relative Unix paths (folder/file.txt)', async () => {
+    it('should recognise a missing relative Unix path as a path (folder/file.txt)', async () => {
       const fs = jest.requireActual('fs');
       jest.spyOn(fs, 'existsSync').mockReturnValue(false);
 
@@ -1908,42 +1937,25 @@ describe('TranslateCommand', () => {
         .fileTranslationService;
       jest.spyOn(mockFileService, 'isSupportedFile').mockReturnValue(true);
 
-      await translateCommand.translate('folder/subfolder/file.txt', {
-        to: 'es',
-        output: '/out.txt',
-      });
+      await expect(
+        translateCommand.translate('folder/subfolder/file.txt', {
+          to: 'es',
+          output: '/out.txt',
+        })
+      ).rejects.toThrow(`File not found: ${'folder/subfolder/file.txt'}`);
 
-      expect(spy).toHaveBeenCalledWith(
-        'folder/subfolder/file.txt',
-        { to: 'es', output: '/out.txt' },
-        null
-      );
+      expect(spy).not.toHaveBeenCalled();
       spy.mockRestore();
     });
 
-    it("should handle files with no path separator (file.txt) as text when file doesn't exist", async () => {
+    it('should report a missing file.txt with no path separator as not found, not translate it as text', async () => {
       const fs = jest.requireActual('fs');
       jest.spyOn(fs, 'existsSync').mockReturnValue(false);
 
-      const mockFileService = (translateCommand as any).ctx
-        .fileTranslationService;
-      jest.spyOn(mockFileService, 'isSupportedFile').mockReturnValue(true);
-
-      (mockTranslationService.translate as jest.Mock).mockResolvedValueOnce({
-        text: 'archivo.txt',
-      });
-
-      // No path separator and file doesn't exist -> treat as text
-      await translateCommand.translate('file.txt', {
-        to: 'es',
-      });
-
-      // Should call translateText, NOT translateFile
-      expect(mockTranslationService.translate).toHaveBeenCalledWith(
-        'file.txt',
-        expect.any(Object),
-        expect.any(Object)
-      );
+      await expect(
+        translateCommand.translate('file.txt', { to: 'es' })
+      ).rejects.toThrow('File not found: file.txt');
+      expect(mockTranslationService.translate).not.toHaveBeenCalled();
     });
   });
 

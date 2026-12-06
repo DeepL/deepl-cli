@@ -11,6 +11,7 @@ import { ValidationError } from '../utils/errors.js';
 import { atomicWriteFile } from '../utils/atomic-write.js';
 import { safeReadFile } from '../utils/safe-read-file.js';
 import type { StructuredFileTranslationService } from './structured-file-translation.js';
+import { FILE_TRANSLATION_EXTENSIONS } from '../utils/file-input.js';
 
 interface NodeErrno extends Error {
   code?: string;
@@ -34,7 +35,7 @@ interface FileMultiTargetResult {
 
 export class FileTranslationService {
   private translationService: TranslationService;
-  private supportedExtensions = ['.txt', '.md', '.json', '.yaml', '.yml'];
+  private supportedExtensions = FILE_TRANSLATION_EXTENSIONS;
   private structuredService?: StructuredFileTranslationService;
 
   constructor(translationService: TranslationService) {

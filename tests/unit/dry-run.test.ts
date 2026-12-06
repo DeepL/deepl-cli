@@ -232,6 +232,46 @@ describe('--dry-run flag', () => {
       expect(outputStr).toContain('Would translate text');
       expect(outputStr).toContain('Hello world');
     });
+
+    it('should reject a missing file path instead of reporting it as text', async () => {
+      const { registerTranslate } =
+        await import('../../src/cli/commands/register-translate');
+      const { ValidationError } = await import('../../src/utils/errors');
+
+      const program = new Command();
+      const handleError = jest.fn();
+      const mockDeps = {
+        createDeepLClient: jest.fn(),
+        getConfigService: jest.fn(() => ({
+          getValue: jest.fn(),
+        })),
+        getCacheService: jest.fn(),
+        handleError,
+      };
+
+      registerTranslate(program, mockDeps as any);
+
+      const missing = path.join(tmpDir, 'missing-report.pdf');
+      await program.parseAsync([
+        'node',
+        'deepl',
+        'translate',
+        missing,
+        '--to',
+        'es',
+        '--dry-run',
+      ]);
+
+      expect(handleError).toHaveBeenCalledTimes(1);
+      const err = handleError.mock.calls[0][0] as Error;
+      expect(err).toBeInstanceOf(ValidationError);
+      expect(err.message).toBe(`File not found: ${missing}`);
+      const outputStr = mockLogger.output.mock.calls
+        .map((c: unknown[]) => c[0])
+        .join('\n');
+      expect(outputStr).not.toContain('Would translate text');
+      expect(mockDeps.createDeepLClient).not.toHaveBeenCalled();
+    });
   });
 
   describe('glossary delete --dry-run', () => {

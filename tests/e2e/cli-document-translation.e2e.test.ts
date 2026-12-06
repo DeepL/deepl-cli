@@ -202,19 +202,13 @@ describe('Document Translation E2E', () => {
     });
 
     it('should handle non-existent file error', () => {
-      // A missing path is not recognised as a document, so the CLI sends it
-      // to the API as text and fails on the mock's auth rejection. Either
-      // that or a local file error satisfies this test: the CLI exits with an
-      // error rather than crashing or silently succeeding.
       const result = runCLIExpectError(
         'translate /nonexistent/file.pdf --to es',
         'test-key:fx'
       );
 
-      expect(result.status).toBeGreaterThan(0);
-      expect(result.output).toMatch(
-        /authentication|invalid.*key|file not found|does not exist|enoent/i
-      );
+      expect(result.status).toBe(6);
+      expect(result.output).toContain('File not found: /nonexistent/file.pdf');
     });
 
     it('should accept PDF files', () => {
@@ -414,7 +408,7 @@ describe('Document Translation E2E', () => {
         'test-key'
       );
 
-      expect(result.status).toBeGreaterThan(0);
+      expect(result.status).toBe(6);
     });
   });
 });

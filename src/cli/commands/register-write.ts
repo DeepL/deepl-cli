@@ -13,6 +13,7 @@ import { Logger } from '../../utils/logger.js';
 import { ExitCode } from '../../utils/exit-codes.js';
 import { isNoInput } from '../../utils/confirm.js';
 import { ValidationError } from '../../utils/errors.js';
+import { assertNoMissingFileInput } from '../../utils/file-input.js';
 import { createWriteCommand, type ServiceDeps } from './service-factory.js';
 
 /**
@@ -146,6 +147,8 @@ export function createWriteAction(
           );
         }
         text = stdinText;
+      } else {
+        assertNoMissingFileInput(text);
       }
 
       if (options.lang) {

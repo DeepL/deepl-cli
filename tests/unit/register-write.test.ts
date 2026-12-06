@@ -265,6 +265,34 @@ describe('registerWrite', () => {
   });
 
   describe('validation', () => {
+    it.each(['notes.md', './drafts/letter.txt', '/tmp/missing/report.docx'])(
+      'should report a missing %s as not found instead of sending it as text',
+      async (input) => {
+        await program.parseAsync(['node', 'test', 'write', input]);
+
+        expect(handleError).toHaveBeenCalledWith(
+          expect.objectContaining({
+            message: `File not found: ${input}`,
+            exitCode: 6,
+          })
+        );
+        expect(mockWriteCommand.improve).not.toHaveBeenCalled();
+        expect(mockCreateWriteCommand).not.toHaveBeenCalled();
+      }
+    );
+
+    it('should still improve text that contains a slash', async () => {
+      mockWriteCommand.improve.mockResolvedValue('and/or');
+
+      await program.parseAsync(['node', 'test', 'write', 'and/or']);
+
+      expect(handleError).not.toHaveBeenCalled();
+      expect(mockWriteCommand.improve).toHaveBeenCalledWith(
+        'and/or',
+        expect.anything()
+      );
+    });
+
     it('should reject a code that is not shaped like a language tag', async () => {
       await program.parseAsync([
         'node',
