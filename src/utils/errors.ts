@@ -29,6 +29,18 @@ export class AuthError extends DeepLCLIError {
   }
 }
 
+/**
+ * The API rejected the key because it belongs to the other plan's host (a Free
+ * key sent to api.deepl.com, or a Pro key to api-free.deepl.com). The key is
+ * valid, so the suggestion points at endpoint settings rather than the key.
+ */
+export class WrongEndpointError extends AuthError {
+  constructor(message: string, suggestion: string) {
+    super(message, suggestion);
+    this.name = 'WrongEndpoint';
+  }
+}
+
 export class RateLimitError extends DeepLCLIError {
   readonly exitCode = 3;
   constructor(message: string, suggestion?: string) {

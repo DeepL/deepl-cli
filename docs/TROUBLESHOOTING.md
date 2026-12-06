@@ -65,6 +65,22 @@ Common issues and solutions when using the DeepL CLI.
 - The CLI auto-detects the API endpoint from the key suffix: `:fx` keys use `api-free.deepl.com`, others use `api.deepl.com`. Custom regional endpoints (e.g. `api-jp.deepl.com`) always take priority.
 - The stored config key takes precedence over the `DEEPL_API_KEY` environment variable.
 
+### "Wrong endpoint: this API key is not valid on …"
+
+**Cause:** The key is valid but was sent to the other plan's host: a Free key (`:fx`) to `api.deepl.com`, or a Pro key to `api-free.deepl.com`. The key suffix normally picks the right host, so something overrode it: `--api-url`, `api.baseUrl` in the config, or `--use-pro` / `api.usePro`. With `--format json` the error code is `WrongEndpoint`; the exit code is 2.
+
+**Solutions:**
+
+1. See which setting chose the endpoint:
+
+   ```bash
+   deepl config get --resolved-endpoint --format text
+   ```
+
+   If the failing command had `--api-url`, pass the same `--api-url` here too: this command cannot see the other one's flags.
+
+2. Remove that override, or point it at the host the error names. Do not replace the key; it works on the right host.
+
 ---
 
 ## Setup Wizard Issues (`deepl init`)

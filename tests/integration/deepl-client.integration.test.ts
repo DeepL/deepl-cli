@@ -11,6 +11,7 @@ import {
   DEEPL_PRO_API_URL,
   TEST_API_KEY,
 } from '../helpers';
+import { WrongEndpointError } from '../../src/utils/errors.js';
 
 describe('DeepLClient Integration', () => {
   const API_KEY = TEST_API_KEY;
@@ -293,6 +294,31 @@ describe('DeepLClient Integration', () => {
       await expect(
         client.translate('Hello', { targetLang: 'es' })
       ).rejects.toThrow('Authentication failed: Invalid API key');
+    });
+
+    it('should report a Free key sent to the Pro host as a wrong endpoint, without retrying', async () => {
+      const client = new DeepLClient('free-key:fx', { usePro: true });
+      clients.push(client);
+
+      const scope = nock(PRO_API_URL)
+        .post('/v2/translate')
+        .matchHeader('authorization', 'DeepL-Auth-Key free-key:fx')
+        .once()
+        .reply(403, {
+          message:
+            'Wrong endpoint. Use https://api-free.deepl.com. You can find more info in our docs: https://developers.deepl.com/docs/getting-started/auth',
+        });
+
+      const caught = await client
+        .translate('Hello', { targetLang: 'es' })
+        .catch((e: unknown) => e);
+
+      expect(scope.isDone()).toBe(true);
+      expect(nock.pendingMocks()).toHaveLength(0);
+      expect(caught).toBeInstanceOf(WrongEndpointError);
+      const err = caught as WrongEndpointError;
+      expect(err.message).toContain(PRO_API_URL);
+      expect(err.suggestion).toContain(FREE_API_URL);
     });
 
     it('should handle 456 quota exceeded errors', async () => {

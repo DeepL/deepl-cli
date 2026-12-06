@@ -4,7 +4,7 @@
  */
 
 import { VoiceClient } from '../../src/api/voice-client.js';
-import { VoiceError } from '../../src/utils/errors.js';
+import { VoiceError, WrongEndpointError } from '../../src/utils/errors.js';
 import axios from 'axios';
 import type {
   VoiceSessionRequest,
@@ -129,6 +129,27 @@ describe('VoiceClient', () => {
       await expect(client.createSession(mockRequest)).rejects.toThrow(
         VoiceError
       );
+    });
+
+    it('should report a wrong-endpoint 403 as WrongEndpointError, not a plan restriction', async () => {
+      const axiosError = {
+        isAxiosError: true,
+        response: {
+          status: 403,
+          data: { message: 'Wrong endpoint. Use https://api.deepl.com.' },
+          headers: {},
+        },
+        message: 'Request failed with status code 403',
+      };
+      mockAxiosInstance.request.mockRejectedValue(axiosError);
+      jest.spyOn(axios, 'isAxiosError').mockReturnValue(true);
+
+      const caught = await client
+        .createSession(mockRequest)
+        .catch((e: unknown) => e);
+
+      expect(caught).toBeInstanceOf(WrongEndpointError);
+      expect((caught as WrongEndpointError).message).not.toMatch(/plan/i);
     });
 
     it('should throw VoiceError on 400', async () => {

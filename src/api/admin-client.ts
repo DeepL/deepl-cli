@@ -5,7 +5,7 @@ import {
   AdminUsageReport,
   UsageBreakdown,
 } from '../types/index.js';
-import { AuthError } from '../utils/errors.js';
+import { AuthError, WrongEndpointError } from '../utils/errors.js';
 
 export class AdminClient extends HttpClient {
   constructor(apiKey: string, options: DeepLClientOptions = {}) {
@@ -23,7 +23,10 @@ export class AdminClient extends HttpClient {
     traceId?: string
   ): Error {
     const result = super.handleError(error, context, traceId);
-    if (result instanceof AuthError) {
+    if (
+      result instanceof AuthError &&
+      !(result instanceof WrongEndpointError)
+    ) {
       return new AuthError(
         result.message,
         'The admin API requires an administrator API key; a valid regular API key is not sufficient. Use a key created by your DeepL account administrator.'

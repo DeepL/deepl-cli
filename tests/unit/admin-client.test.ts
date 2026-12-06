@@ -5,7 +5,7 @@
 
 import nock from 'nock';
 import { AdminClient } from '../../src/api/admin-client';
-import { AuthError } from '../../src/utils/errors';
+import { AuthError, WrongEndpointError } from '../../src/utils/errors';
 
 describe('AdminClient', () => {
   let client: AdminClient;
@@ -155,6 +155,19 @@ describe('AdminClient', () => {
       const authError = caught as AuthError;
       expect(authError.suggestion).toMatch(/administrator/i);
       expect(authError.suggestion).not.toMatch(/set-key|deepl init/i);
+    });
+
+    it('should keep the endpoint suggestion for a wrong-endpoint 403', async () => {
+      nock(baseUrl)
+        .get('/v2/admin/developer-keys')
+        .reply(403, { message: 'Wrong endpoint. Use https://api.deepl.com.' });
+
+      const caught = await client.listApiKeys().catch((e: unknown) => e);
+
+      expect(caught).toBeInstanceOf(WrongEndpointError);
+      const err = caught as WrongEndpointError;
+      expect(err.suggestion).toContain('https://api.deepl.com');
+      expect(err.suggestion).not.toMatch(/administrator/i);
     });
 
     it('should suggest an administrator key on 401', async () => {

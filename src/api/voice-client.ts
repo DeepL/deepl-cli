@@ -16,7 +16,7 @@ import type {
   VoiceServerMessage,
   VoiceStreamCallbacks,
 } from '../types/index.js';
-import { AuthError, VoiceError } from '../utils/errors.js';
+import { AuthError, VoiceError, WrongEndpointError } from '../utils/errors.js';
 import { normalizeFormality } from '../utils/formality.js';
 const WS_HIGH_WATER_MARK = 1024 * 1024; // 1 MiB
 
@@ -181,6 +181,9 @@ export class VoiceClient extends HttpClient {
       }
     }
 
+    if (error instanceof WrongEndpointError) {
+      return error;
+    }
     // executeWithRetry classifies 403 as AuthError before it reaches here;
     // reclassify as VoiceError with a more specific message.
     if (error instanceof AuthError) {

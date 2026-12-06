@@ -4,6 +4,7 @@
  */
 
 import nock from 'nock';
+import { AuthError } from '../../src/utils/errors';
 import { AdminClient } from '../../src/api/admin-client.js';
 import { DEEPL_FREE_API_URL } from '../helpers';
 
@@ -283,9 +284,15 @@ describe('AdminClient Integration', () => {
         .query(true)
         .reply(403, { message: 'Admin access required' });
 
-      await expect(
-        client.getAdminUsage({ startDate: '2024-01-01', endDate: '2024-12-31' })
-      ).rejects.toThrow('Authentication failed');
+      const caught = await client
+        .getAdminUsage({ startDate: '2024-01-01', endDate: '2024-12-31' })
+        .catch((e: unknown) => e);
+
+      expect(caught).toBeInstanceOf(AuthError);
+      expect((caught as AuthError).message).toBe(
+        'Access denied: Admin access required'
+      );
+      expect((caught as AuthError).suggestion).toMatch(/administrator/i);
     });
   });
 });

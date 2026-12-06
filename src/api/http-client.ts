@@ -10,7 +10,9 @@ import {
   ConfigError,
   DeepLCLIError,
   ValidationError,
+  WrongEndpointError,
 } from '../utils/errors.js';
+import { isStandardDeepLUrl } from '../utils/resolve-endpoint.js';
 import { Logger } from '../utils/logger.js';
 import { errorMessage } from '../utils/error-message.js';
 import { sanitizeForTerminal } from '../utils/control-chars.js';
@@ -565,6 +567,51 @@ export class HttpClient {
     return IDEMPOTENT_METHODS.has(method.toUpperCase());
   }
 
+  /**
+   * The API answers a bad key with 403 and one of several bodies ("Forbidden.",
+   * "Authentication failed, provided API key is invalid.", or none at all, as on
+   * /v2/admin/*). A 403 whose body says "Wrong endpoint" means the key is valid
+   * but belongs to the other plan's host. Any other JSON message is shown as-is;
+   * a body without one (a proxy's HTML page, say) is reported as a bad key.
+   *
+   * The host the API names is repeated only when it is a standard DeepL host:
+   * the response may come from whatever server --api-url points at, and a
+   * suggestion must not tell the user to send their key somewhere else.
+   */
+  private forbiddenError(message: string, traceIdSuffix: string): AuthError {
+    const text = message.trim();
+    const endpointHelp =
+      'Check --api-url, api.baseUrl in the config and --use-pro; run: deepl config get --resolved-endpoint (with the same --api-url, if you passed one) to see which one chose this endpoint.';
+
+    if (/^wrong endpoint\b/i.test(text)) {
+      const named = /\bUse (https?:\/\/\S+?)\.?(?:\s|$)/i.exec(text)?.[1];
+      const target =
+        named && isStandardDeepLUrl(named) ? new URL(named).origin : undefined;
+      return new WrongEndpointError(
+        `Wrong endpoint: this API key is not valid on ${this.baseOrigin}${traceIdSuffix}`,
+        target ? `This key belongs to ${target}. ${endpointHelp}` : endpointHelp
+      );
+    }
+
+    const withoutDocsPointer = text.replace(
+      /\s*You can find more info in our docs:\s*\S+$/i,
+      ''
+    );
+    if (
+      withoutDocsPointer === '' ||
+      /^(forbidden|authentication failed|authorization failed)[.!]?$/i.test(
+        withoutDocsPointer
+      ) ||
+      /\binvalid\b.*\bkey\b|\bkey\b.*\binvalid\b/i.test(withoutDocsPointer)
+    ) {
+      return new AuthError(
+        `Authentication failed: Invalid API key${traceIdSuffix}`
+      );
+    }
+
+    return new AuthError(`Access denied: ${text}${traceIdSuffix}`);
+  }
+
   protected handleError(
     error: unknown,
     context?: string,
@@ -609,8 +656,11 @@ export class HttpClient {
             `Authentication failed: Invalid or missing API key${traceIdSuffix}`
           );
         case 403:
-          return new AuthError(
-            `Authentication failed: Invalid API key${traceIdSuffix}`
+          return this.forbiddenError(
+            typeof responseData?.message === 'string'
+              ? sanitizeForTerminal(responseData.message)
+              : '',
+            traceIdSuffix
           );
         case 456:
           return new QuotaError(

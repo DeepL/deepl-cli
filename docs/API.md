@@ -1441,7 +1441,7 @@ Show translation coverage for all target locales.
 }
 ```
 
-The `error.code` field matches the error class name (`ConfigError`, `ValidationError`, `SyncConflict`, `AuthError`, etc.). `error.suggestion` is present when the underlying `DeepLCLIError` carries one. `exitCode` matches the process exit code, so a caller can branch on either field.
+The `error.code` field matches the error class name (`ConfigError`, `ValidationError`, `SyncConflict`, `AuthError`, `WrongEndpoint`, etc.; `WrongEndpoint` is a kind of `AuthError` and shares its exit code 2). `error.suggestion` is present when the underlying `DeepLCLIError` carries one. `exitCode` matches the process exit code, so a caller can branch on either field.
 
 **Which commands emit it:** every command whose effective `--format` is `json` — the nine `sync` subcommands plus `translate`, `write`, `correct`, `voice`, `usage`, `languages`, `detect`, and those subcommands of `glossary`, `tm`, `cache`, `config`, `hooks`, `admin` and `style-rules` that declare the flag. The shape and the stream are identical everywhere, so a script wrapping several `deepl` commands needs one failure path. Notes on the edges:
 
@@ -3508,7 +3508,7 @@ Every `deepl` command returns a specific exit code so CI/CD pipelines and shell 
 Exit codes come from three paths:
 
 1. **Typed errors** thrown in services, API clients, and commands subclass `DeepLCLIError`, each carrying a fixed `exitCode`. The CLI's top-level `handleError` uses that value directly.
-2. **HTTP responses** from the DeepL API are mapped to typed errors inside the HTTP client (401/403 → `AuthError`, 429 → `RateLimitError`, 456 → `QuotaError`, 503 and other 5xx → `NetworkError`).
+2. **HTTP responses** from the DeepL API are mapped to typed errors inside the HTTP client (401 and 403 → `AuthError`, or `WrongEndpoint` for a 403 saying the key belongs to the other plan's host; 429 → `RateLimitError`, 456 → `QuotaError`, 503 and other 5xx → `NetworkError`).
 3. **Untyped errors** (plain `Error` instances that escape service boundaries) are classified by message against a curated list of substrings. When nothing matches, the CLI returns `1` (general error).
 
 Retryable codes are `3` (rate limit) and `5` (network); everything else should be treated as fatal by calling scripts.
@@ -3549,9 +3549,9 @@ Authentication failed or no API key is available. Emitted by:
 
 - `deepl auth set-key` when the key cannot be validated
 - Every command that touches the API (`translate`, `write`, `voice`, `glossary`, `usage`, `sync`, `tm list`, `admin`, etc.) when `DEEPL_API_KEY` is unset and no key is in the config file
-- HTTP 401/403 responses from the DeepL API
+- HTTP 401/403 responses from the DeepL API. A 403 the API sends because a valid key went to the other plan's host (a Free key to `api.deepl.com`, a Pro key to `api-free.deepl.com`) reports `WrongEndpoint` as its JSON `error.code`, with a suggestion naming the right host; the exit code is still 2. A 403 with any other message from the API reports that message after `Access denied:`.
 
-Remediation: run `deepl init` or `deepl auth set-key --from-stdin < keyfile`, or export `DEEPL_API_KEY`.
+Remediation: run `deepl init` or `deepl auth set-key --from-stdin < keyfile`, or export `DEEPL_API_KEY`. For `WrongEndpoint`, keep the key and fix the endpoint instead: `deepl config get --resolved-endpoint` (with the same `--api-url`, if the failing command had one) shows which of `--api-url`, `api.baseUrl` or `--use-pro` chose it.
 
 #### 3 — RateLimitError
 
