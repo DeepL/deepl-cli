@@ -343,14 +343,14 @@ context:
 
 #### `buckets`
 
-Each bucket maps a format name to a set of file patterns. The format name must be one of: `json`, `yaml`, `toml`, `po`, `android_xml`, `ios_strings`, `xcstrings`, `arb`, `xliff`, `properties`, `laravel_php`.
+Each bucket maps a format name to a set of file patterns. The format name must be one of: `json`, `yaml`, `toml`, `po`, `android_xml`, `ios_strings`, `xcstrings`, `arb`, `xliff`, `properties`, `laravel_php`. The name is not checked at config load: `deepl sync` exits 6 (`ValidationError`, `No parser for format …`) on a bucket with any other name, while `status`, `validate`, `export`, `push` and `pull` skip it.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `include` | `string[]` | Yes | Glob patterns for source files to include |
 | `exclude` | `string[]` | No | Glob patterns for source files to exclude |
 | `target_path_pattern` | `string` | No | Template for target file paths. Use `{locale}` for the target locale and `{basename}` for the source filename. Required for formats where the source locale is not in the source file path (e.g., Android XML, XLIFF). |
-| `key_style` | `string` | No | Key format: `nested` (dot-separated keys become nested objects) or `flat` (keys preserved as-is). |
+| `key_style` | `string` | No | Accepted for compatibility and ignored: each parser keeps the key structure the file already has. |
 
 **Target path bounds.** A `target_path_pattern` may not contain `..` and may not resolve into `.git/` or `.github/`. It also may not begin with `-`, and neither may the target path it renders to: a rendered path is handed to `git` as a single argument, where a leading dash is parsed as an option rather than a filename. A dash anywhere else is fine, so the canonical Android `res/values-{locale}/strings.xml` is unaffected. A dash-leading pattern fails at config load with `ConfigError` (exit 7); a dash-leading rendered path — which `{basename}` and the default locale-substitution path can both produce from a source file whose own name begins with `-` — fails with `ValidationError` (exit 6), naming the path.
 
@@ -361,13 +361,13 @@ Each bucket maps a format name to a set of file patterns. The format name must b
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `formality` | `string` | No | `default` | Formality level: `default`, `more`, `less`, `prefer_more`, `prefer_less`, `formal`, `informal` |
-| `model_type` | `string` | No | `prefer_quality_optimized` | Model type: `quality_optimized`, `latency_optimized`, `prefer_quality_optimized` |
+| `model_type` | `string` | No | -- | Model type: `quality_optimized`, `latency_optimized`, `prefer_quality_optimized`. Unset sends no `model_type`, so the API's default applies |
 | `glossary` | `string` | No | -- | Glossary name or ID, or `auto` for automatic glossary management |
-| `translation_memory` | `string` | No | -- | Translation memory name or UUID. Requires `model_type: quality_optimized`. Invalid pairing rejected at config load (ConfigError, exit 7). See [Translation memory](#translation-memory). |
+| `translation_memory` | `string` | No | -- | Translation memory name or UUID. Requires `model_type` to be `quality_optimized` or unset; any other value is rejected at config load (ConfigError, exit 7). See [Translation memory](#translation-memory). |
 | `translation_memory_threshold` | `number` | No | `75` | Minimum match score 0–100 (requires `translation_memory`). Non-integer or out-of-range values exit 7 (ConfigError). |
 | `custom_instructions` | `string[]` | No | -- | Custom instructions passed to the DeepL API |
 | `style_id` | `string` | No | -- | Style ID for consistent translation style |
-| `locale_overrides` | `object` | No | -- | Per-locale overrides for `formality`, `glossary`, `translation_memory`, `translation_memory_threshold`, `custom_instructions`, `style_id`. A `model_type` here is accepted by the schema but not applied to that locale's requests — set `translation.model_type` at the top level instead |
+| `locale_overrides` | `object` | No | -- | Per-locale overrides for `formality`, `model_type`, `glossary`, `translation_memory`, `translation_memory_threshold`, `custom_instructions`, `style_id`. Each one replaces the top-level value for that locale's requests |
 | `instruction_templates` | `object` | No | -- | Per-element-type instruction templates. Built-in defaults cover 16 element types: `button`, `a`, `h1`-`h6`, `th`, `label`, `option`, `input`, `title`, `summary`, `legend`, `caption`. User-provided templates override defaults. Only effective for locales supporting custom instructions: DE, EN, ES, FR, IT, JA, KO, ZH. See [Translation Strategies](#translation-strategies). |
 | `length_limits.enabled` | `boolean` | No | `false` | Enable length-aware translation instructions. Adds "Keep under N characters" per key based on source text length and locale expansion factors. Only applies to length-constrained element types (button, th, label, option, input, title) for keys sent via per-key API calls. |
 | `length_limits.expansion_factors` | `object` | No | built-in defaults | Per-locale expansion factors relative to English source. Built-in defaults: DE 1.3, FR 1.3, ES 1.25, JA 0.5, KO 0.7, ZH 0.5, etc. Based on industry-standard approximations (IBM, W3C). User-overridable. |
@@ -380,7 +380,7 @@ Setting `translation.glossary: auto` enables automatic project glossaries. Each 
 
 Set `translation.translation_memory` to a translation memory name or UUID to reuse approved translations across a sync run. Translation memories are authored and uploaded through the DeepL web UI; the CLI never creates or edits them. Names are resolved to UUIDs once via `GET /v3/translation_memories` and cached for the remainder of the invocation, so a multi-locale sync issues at most one list call per unique name. TM composes with glossary — both `glossary_id` and `translation_memory_id` are sent on the same translate call when both are configured.
 
-Translation memories require `model_type: quality_optimized`. Set it at the **top level** (`translation.model_type: quality_optimized`) — that is the only scope the sync engine reads when it builds a translate request. A `model_type` inside `translation.locale_overrides.<locale>` is accepted and validated by the schema but is **not** applied to that locale's requests. Other values are rejected at config load with `ConfigError` (exit 7), before any API call is made. Threshold propagates from YAML into each translate request (default 75, range 0–100); `translation_memory_threshold` without `translation_memory` is inert. Per-locale `locale_overrides.<locale>.translation_memory` takes precedence over the top-level `translation.translation_memory`; `locale_overrides.<locale>.translation_memory_threshold` falls back to the top-level threshold when unset. See [Is translation memory actually being applied?](#is-translation-memory-actually-being-applied) for verification steps.
+Translation memories require `model_type: quality_optimized`, or no `model_type` at all. A `model_type` inside `translation.locale_overrides.<locale>` replaces `translation.model_type` for that locale's requests. Other values are rejected at config load with `ConfigError` (exit 7), before any API call is made. Threshold propagates from YAML into each translate request (default 75, range 0–100); `translation_memory_threshold` without `translation_memory` is inert. Per-locale `locale_overrides.<locale>.translation_memory` takes precedence over the top-level `translation.translation_memory`; `locale_overrides.<locale>.translation_memory_threshold` falls back to the top-level threshold when unset. See [Is translation memory actually being applied?](#is-translation-memory-actually-being-applied) for verification steps.
 
 #### `context`
 
@@ -430,21 +430,11 @@ When context extraction is enabled, keys are translated using one of four strate
 **Strategy output:** The sync summary shows how many keys used each strategy:
 
 ```
-Sync complete: 42 new, 3 updated across 5 languages (12,450 chars, ~$0.31)
+Sync complete: 42 new, 3 updated (12,450 chars, ~$0.31 (Pro tier estimate))
   context: 18 keys, instructions: 12 keys (button: 8, label: 4)
 ```
 
-In JSON output (`--format json`), the `strategy` field provides the breakdown:
-
-```json
-{
-  "strategy": {
-    "context": 18,
-    "instruction": { "button": 8, "label": 4 },
-    "batch": 22
-  }
-}
-```
+The breakdown is printed in text output only; `--format json` does not include it.
 
 **Notes:**
 - Custom instructions are only supported by the DeepL API for 8 locales: DE, EN, ES, FR, IT, JA, KO, ZH. For other target locales, keys that would use element instructions fall back to plain batch. A warning is shown if `instruction_templates` is configured but context scanning is disabled or no element types are detected.
@@ -482,7 +472,7 @@ output instead, or fix the source string.
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `concurrency` | `number` | No | `5` | Maximum number of parallel locale translations |
-| `batch_size` | `number` | No | `50` | Maximum number of strings per translation API call |
+| `batch_size` | `number` | No | -- | Accepted for compatibility and ignored: batches hold at most 50 strings |
 | `batch` | `boolean` | No | -- | When `true`, force all keys into plain batch (fastest, no context). When `false`, force per-key context (slowest, max quality). When unset, use section-batched context (default, good balance). |
 | `max_characters` | `number` | No | -- | Cost cap: abort sync if estimated characters exceed this limit (override with `--force`) |
 | `backup` | `boolean` | No | `true` | Create `.deepl.bak` copies of target files before overwriting; cleaned up after successful sync |
@@ -524,7 +514,7 @@ deepl config set tms.allowedServers tms.example.com
 
 Matching is against a parsed URL hostname: exact and case-insensitive, ignoring scheme, port and path. A listed `example.com` does **not** approve `tms.example.com`, and there are no wildcards. `localhost` and `127.0.0.1` are **not** exempt — a co-tenant process listening on loopback is still an exfiltration sink, even though `buildUrl` waives the HTTPS requirement for them.
 
-The gate has no bypass: every credential now comes from the environment, so every destination is checked.
+The gate applies whenever `TMS_API_KEY` or `TMS_TOKEN` is set. With neither set, `push` and `pull` send no credential and the destination is not checked, so an unauthenticated request goes to whatever `tms.server` names.
 
 `deepl sync push` and `deepl sync pull` print the resolved destination origin on success in both text and JSON output, so a redirected destination is visible in logs even for an already-approved host.
 
@@ -574,7 +564,7 @@ Each translation entry in the lockfile records:
 |-------|-------------|
 | `hash` | Content hash of the source string at time of translation |
 | `translated_at` | ISO 8601 timestamp |
-| `status` | `translated`, `failed`, or `pending` |
+| `status` | `translated` or `failed` |
 | `character_count` | Characters billed by the DeepL API for this translation |
 | `context_sent` | `true` when source code context was included in the API request |
 | `review_status` | `machine_translated` (set by `--flag-for-review`) or `human_reviewed`. The CLI only ever writes `machine_translated`; `human_reviewed` is honoured when a person or another tool sets it, and is never inferred from a TMS pull. Absent means unknown |
@@ -700,8 +690,7 @@ During a sync, per-locale progress is printed as each translation completes:
 ```
   ✓ de: 10/10 keys (locales/en.json)
   ✓ fr: 10/10 keys (locales/en.json)
-Sync complete: 2 new, 1 updated, 7 current (100 chars, ~$0.00) (Pro tier estimate)
-✓ de: 10/10  ✓ fr: 10/10
+Sync complete: 2 new, 1 updated, 7 current (100 chars, <$0.01 (Pro tier estimate))
 ```
 
 Each locale shows `✓` when all translations succeeded, or `✗` when some failed. The format is `locale: translated/attempted`.
@@ -736,7 +725,7 @@ This sync: ~12 chars, <$0.01 (Pro tier estimate)
 
 Cost estimates use the DeepL Pro rate ($25 per 1 million characters). If you are on the Free tier or a different plan, your actual cost will differ. Check your account tier at [deepl.com](https://deepl.com) to determine the applicable rate.
 
-With `--format json`, the result includes `estimatedCharacters`, `targetLocaleCount`, `estimatedCost`, and `rateAssumption: "pro"` (indicating the estimate is based on Pro-tier pricing). A `perLocale` array provides per-file per-locale breakdowns.
+With `--format json`, the result includes `estimatedCharacters`, `targetLocaleCount`, `estimatedCost`, and `rateAssumption: "pro"` (indicating the estimate is based on Pro-tier pricing). A `perLocale` array provides per-locale totals.
 
 **stdout/stderr split (stable contract).** The final JSON payload — the success result, or the error envelope when the command fails — is written to **stdout**, so `deepl sync --format json > out.json` captures a parseable file in both cases. Progress events (both `key-translated` and `locale-complete`) are streamed to **stderr** as JSON lines during the sync, enabling programmatic progress monitoring without polluting the consumer contract on stdout. On failure, `--format json` emits the nested error envelope `{"ok":false,"error":{"code":"...","message":"...","suggestion":"..."},"exitCode":N}` to **stdout** and exits non-zero; the `error.code` field matches the error class name (e.g. `ConfigError`). Warnings — the CLI's own and the Node runtime's — go to stderr, so they can never break a consumer parsing stdout.
 
@@ -782,7 +771,7 @@ deepl sync init --source-locale en --target-locales de,fr,es --file-format json 
 
 If `--path` points to a file that does not yet exist (and contains no glob metacharacters), the wizard writes the config but prints a warning — the source file is expected to be present by the time `deepl sync` runs.
 
-In non-TTY environments (CI, piped shells), all four flags are required; partial-flag fallback to interactive prompts is disabled to avoid hangs. Missing flags under a non-TTY stdin cause `deepl sync init` to exit with code 6 (`ValidationError`).
+In non-TTY environments (CI, piped shells), all four flags are required, since there is no prompt to fill the gaps. With only some of them, `deepl sync init` warns and falls back to detection: if no i18n files are detected it exits 7 (`ConfigError`) without writing a config, and if files are detected it exits 6 (`ValidationError`), because confirming the detected project needs a terminal.
 
 **Auto-detection:**
 
@@ -954,12 +943,12 @@ deepl sync resolve [OPTIONS]
 | `--break-lock` | Take the sync lock even when `.deepl-sync.lock.pidfile` names a process that looks alive. Unsafe if that sync really is running -- see [Concurrent sync](#concurrent-sync) |
 | `--sync-config <path>` | Path to `.deepl-sync.yaml` (default: auto-detect) |
 
-**Output.** The resolver now emits a per-entry report: one line per decision, plus a summary. Each line names the file, key, chosen side (`kept ours` / `kept theirs`), and the reason (typically the winning `translated_at` timestamp). Example:
+**Output.** The resolver emits a per-entry report: one line per decision, plus a summary. Each line names the lockfile and the path of the entry inside the conflicted region, the outcome, and the reason. Outcomes are `kept ours` / `kept theirs` (typically with the winning `translated_at` timestamp), `only present in theirs`, `kept ours: scalar conflict, defaulting to ours`, and `UNRESOLVED` for a region it could not decide. Example:
 
 ```
-Resolved locales/de/app.json:button.save (kept theirs: newer translated_at 2026-04-20T08:12:03Z)
-Resolved locales/de/app.json:button.cancel (kept ours: newer translated_at 2026-04-20T09:33:15Z)
-WARN  locales/de/app.json:<conflict-region> — parse-error fallback used, JSON.parse failed on "{\"t...": Unexpected token }
+Resolved .deepl-sync.lock:de (kept theirs: newer translated_at 2026-04-20T08:12:03Z)
+Resolved .deepl-sync.lock:fr (kept ours: newer translated_at 2026-04-20T09:33:15Z)
+WARN  .deepl-sync.lock:<conflict-region> — parse-error fallback used, JSON.parse failed on "{\"t...": Unexpected token }
 Resolved 3 conflicts (1 theirs, 1 ours, 1 length-heuristic). Run "deepl sync" to fill any gaps.
 ```
 
@@ -1051,7 +1040,8 @@ deepl sync audit [OPTIONS]
       "translations": ["Armaturenbrett", "Dashboard"],
       "files": ["locales/en/common.json", "locales/en/admin.json"]
     }
-  ]
+  ],
+  "missingTargets": []
 }
 ```
 
@@ -1212,7 +1202,7 @@ i18n-check:
 ### Pre-commit Hook
 
 ```bash
-# Install a pre-commit hook that checks translations
+# Install a pre-commit hook that runs `deepl sync validate`
 deepl hooks install pre-commit
 
 # Or add to your .pre-commit-config.yaml
@@ -1233,7 +1223,7 @@ If translated output does not reuse known TM entries, work through these checks 
 
 1. **Verify TM is active for the run.** Confirm `translation.translation_memory` is set in `.deepl-sync.yaml` (or in the per-locale override that applies). `deepl sync` does not expose `--translation-memory` on the command line; the only source of truth is the YAML config. If you pass `--sync-config <path>`, double-check you are editing the file the sync actually loads. Resolution failures — unknown TM name, wrong pair — surface as `ConfigError` with exit code 7 before any translation happens.
 
-2. **Confirm override precedence.** When the same locale has both a top-level `translation.translation_memory` and a `translation.locale_overrides.<locale>.translation_memory`, the per-locale override wins. The same precedence applies to `translation_memory_threshold`: the per-locale override wins when set, otherwise the top-level threshold is used, otherwise the API default of 75 is applied at the client layer. A locale absent from `locale_overrides` inherits the top-level TM; to disable TM for a single locale, set `translation_memory: ""` in its override block.
+2. **Confirm override precedence.** When the same locale has both a top-level `translation.translation_memory` and a `translation.locale_overrides.<locale>.translation_memory`, the per-locale override wins. The same precedence applies to `translation_memory_threshold`: the per-locale override wins when set, otherwise the top-level threshold is used, otherwise the API default of 75 is applied at the client layer. A locale absent from `locale_overrides` inherits the top-level TM, and so does a locale whose override sets `translation_memory: ""`; there is no per-locale way to turn TM off.
 
 3. **Check threshold propagation.** The YAML value flows through `SyncTranslationSettings` into the per-locale `TranslationOptions` and is sent as `translation_memory_threshold` on each translate request. If `translation_memory_threshold` is invalid (non-integer or outside 0–100), `deepl sync` exits 7 (ConfigError) with the offending key path before any API call. A threshold set without `translation_memory` is silently inert — there is no TM to match against. Raising the threshold tightens match strictness: a call that reuses TM text at threshold 75 may fall back to fresh MT at threshold 95.
 
@@ -1299,6 +1289,7 @@ Each target locale translates independently. If the API returns a transient erro
 | 1 | General error -- unclassified failure (inspect stderr) |
 | 2 | Authentication error -- API key missing or rejected; aborts the whole run, since every locale shares the credential |
 | 3 | Rate limit exceeded -- retryable |
+| 4 | Quota exceeded -- the DeepL account's character limit is reached (HTTP 456) |
 | 5 | Network error -- DeepL API or TMS unreachable (connection refused, DNS failure, timeout); retryable |
 | 6 | Invalid input -- bad arguments or unsupported format |
 | 7 | Config error -- invalid or missing `.deepl-sync.yaml` |
