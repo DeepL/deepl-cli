@@ -1613,7 +1613,8 @@ deepl-cli/
 ├── tests/
 │   ├── unit/             # Unit tests
 │   ├── integration/      # Integration tests
-│   └── e2e/              # End-to-end tests
+│   ├── e2e/              # End-to-end tests
+│   └── property/         # Property-based tests (fast-check)
 ├── docs/                 # Documentation
 ├── examples/             # Usage examples
 ├── CLAUDE.md             # Development guidelines
@@ -1638,9 +1639,10 @@ DeepL CLI follows a layered architecture:
 ```
 CLI Commands (translate, write, voice, sync, watch, glossary, tm, …)
            ↓
-Service Layer (Translation, Write, Voice, Batch, Watch, Glossary,
-               TranslationMemory, StyleRules, Admin, Document,
-               GitHooks, Usage, Detect, Languages)
+Service Layer (Translation, Write, Voice, VoiceStreamSession, Batch, Watch,
+               Glossary, TranslationMemory, StyleRules, Admin, Document,
+               FileTranslation, StructuredFileTranslation, GitHooks, Usage,
+               Detect, Languages)
            ↓                         ↓
 Sync Engine (src/sync —        Format Parsers (src/formats — 11 i18n formats)
   incl. TmsClient)
