@@ -519,7 +519,7 @@ deepl translate "Meeting at the bank" --to es \
 deepl translate "Hello" --to de --style-id "abc-123-def-456"
 
 # Custom API endpoint (for DeepL Pro accounts or testing)
-deepl translate "Hello" --to es --api-url https://api.deepl.com/v2
+deepl translate "Hello" --to es --api-url https://api.deepl.com
 
 # Track actual billed characters for cost transparency
 deepl translate "Hello, world!" --to es --show-billed-characters

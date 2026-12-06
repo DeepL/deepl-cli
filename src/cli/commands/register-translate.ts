@@ -181,7 +181,7 @@ export function registerTranslate(program: Command, deps: ServiceDeps): void {
     )
     .option(
       '--api-url <url>',
-      'Custom API endpoint (e.g., https://api-free.deepl.com/v2 or internal test URLs)'
+      'Custom API endpoint (e.g., https://api-free.deepl.com or an internal test URL)'
     )
     .addHelpText(
       'after',
