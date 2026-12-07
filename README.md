@@ -1560,7 +1560,7 @@ One database is shared by every endpoint a config directory has ever talked to, 
 
 ### Prerequisites
 
-- Node.js >= 24.0.0
+- Node.js >= 24.15.0
 - npm >= 9.0.0
 - DeepL API key
 
