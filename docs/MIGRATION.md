@@ -416,7 +416,7 @@ assigned it *to* a `WriteLanguage` variable needs a check or a cast.
 
 ## Upgrade checklist
 
-1. Move to Node 24.15.0 or later and reinstall from `@deepl/cli` (or `brew install deepl/tap/deepl`).
+1. Move to Node 24.15.0 or later and reinstall from `@deepl/cli` (or `brew install deepl/tap/deepl-cli`).
 2. Remove `--enable-beta-languages`; rename `sync init --source-lang`/`--target-langs`.
 3. Delete `tms.auto_push`, `tms.auto_pull` and `tms.require_review` from `.deepl-sync.yaml`.
 4. Move `tms.api_key` / `tms.token` out of `.deepl-sync.yaml` into `TMS_API_KEY` /

@@ -63,7 +63,7 @@ For security policy and vulnerability reporting, see [SECURITY.md](https://githu
 ### Homebrew (macOS / Linux)
 
 ```bash
-brew install deepl/tap/deepl
+brew install deepl/tap/deepl-cli
 ```
 
 This installs the `deepl` command and everything it needs, including Node.
