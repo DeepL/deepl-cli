@@ -391,11 +391,11 @@ export class LocaleTranslator {
 
     if (forceBatch === true || localeDiffs.length <= 1) {
       const contextForSingle =
-        localeDiffs.length === 1
+        forceBatch !== true && localeDiffs.length === 1
           ? (config.context?.overrides?.[localeDiffs[0]?.key ?? ''] ??
             keyContexts.get(localeDiffs[0]?.key ?? '')?.context)
           : undefined;
-      if (contextForSingle && !forceBatch) {
+      if (contextForSingle) {
         contextSentKeys.add(localeDiffs[0]!.key);
       }
       const translationOpts: TranslationOptions = {

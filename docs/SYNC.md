@@ -152,7 +152,7 @@ buckets:
 
 Only `defaultMessage` is translated. A `description` is never sent as text to translate: it is sent as that message's `context`, so the API can tell a "Save" button from a "Save" heading, and it is written to every target exactly as the source has it. The same goes for every other descriptor field, such as the source locations `--extract-source-location` adds. A description that is an object (FormatJS allows one) is sent as its JSON text. The targets keep the extraction shape (`lang/de.json` above), ready for `formatjs compile`.
 
-Because the API applies `context` to every text in a request, messages with a description are translated one request per message (up to `sync.concurrency` at a time), and messages without one go in ordinary batches. `--batch` sends messages in plain batches without their descriptions (a run with exactly one message to translate still sends its description). A `context.overrides` entry for a message id replaces its description. Changing only a description does not re-translate the message, since the source hash covers `defaultMessage` alone; use `--force` to re-translate after rewording descriptions.
+Because the API applies `context` to every text in a request, messages with a description are translated one request per message (up to `sync.concurrency` at a time), and messages without one go in ordinary batches. `--batch` sends messages in plain batches without their descriptions. A `context.overrides` entry for a message id replaces its description. Changing only a description does not re-translate the message, since the source hash covers `defaultMessage` alone; use `--force` to re-translate after rewording descriptions.
 
 The bucket expects the default `formatjs extract` format (no `--format` formatter). A file in which any message lacks a string `defaultMessage` is refused with exit code 6, naming the message id, rather than being guessed at; use the `json` format for plain JSON message files.
 
@@ -502,7 +502,7 @@ The breakdown is printed in text output only; `--format json` does not include i
 
 **Notes:**
 - Custom instructions are only supported by the DeepL API for 8 locales: DE, EN, ES, FR, IT, JA, KO, ZH. For other target locales, keys that would use element instructions fall back to plain batch. A warning is shown if `instruction_templates` is configured but context scanning is disabled or no element types are detected.
-- Keys with manual `context.overrides` always use per-key translation regardless of batching mode.
+- Keys with manual `context.overrides` always use per-key translation, except under `--batch`, which sends no context at all.
 - No-op syncs (nothing changed) complete in <200ms on typical projects.
 
 **Rollback:** If auto-generated instructions or section context produce an undesirable translation for a specific key, edit the target file manually. The lock file preserves translations by source hash — manual edits persist across syncs as long as the source text is unchanged. Use `--force` to re-translate all keys (this overwrites manual edits, and no `.deepl.bak` survives a successful run — which is why `--force` needs a terminal to confirm on, or an explicit `--yes`).

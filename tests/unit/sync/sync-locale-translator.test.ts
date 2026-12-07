@@ -721,7 +721,7 @@ describe('LocaleTranslator', () => {
       expect(result.contextSentKeys.has('greeting')).toBe(true);
     });
 
-    it('should skip context tracking when forceBatch=true even with a single key', async () => {
+    it('should send no context when forceBatch=true, even with a single key', async () => {
       const config = makeConfig();
       const diffs = [makeDiff('greeting', 'Hello')];
       const keyContexts = new Map<string, KeyContext>([
@@ -735,12 +735,14 @@ describe('LocaleTranslator', () => {
           },
         ],
       ]);
-      const { mock } = captureTranslateBatch(['Hallo']);
+      const { mock, calls } = captureTranslateBatch(['Hallo']);
 
       const result = await makeTranslator(mock, config, true).translate(
         makeCtx(diffs, keyContexts)
       );
 
+      expect(calls).toHaveLength(1);
+      expect(calls[0]!.opts.context).toBeUndefined();
       expect(result.contextSentKeys.has('greeting')).toBe(false);
     });
   });
