@@ -72,7 +72,7 @@ Always write tests before implementation code. Test behavior, not implementation
 
 ## Versioning and Changelog
 
-Releases are automatic. Every merge to `main` runs semantic-release, which reads the conventional commits since the last tag, picks the version, writes `CHANGELOG.md`, commits `chore(release): X.Y.Z`, tags it, publishes `@deepl/cli` to npm, and creates the GitLab release. The push mirror carries the tag to GitHub, where `.github/workflows/release.yml` creates the GitHub Release from that version's `CHANGELOG.md` section. Never edit the version in `package.json` or add `CHANGELOG.md` entries by hand.
+Releases are automatic. Every merge to `main` runs semantic-release, which reads the conventional commits since the last tag, picks the version, writes `CHANGELOG.md`, commits `chore(release): X.Y.Z`, tags it, publishes `@deepl/cli` to npm, and creates the GitLab release. The push mirror carries the tag to GitHub, where `.github/workflows/release.yml` creates the GitHub Release from the release commit's body. A GitLab job after the release (`homebrew`, defined in `oss-ci-lib`) then points `Formula/deepl-cli.rb` in `DeepL/homebrew-tap` at the new npm tarball. Never edit the version in `package.json` or add `CHANGELOG.md` entries by hand.
 
 The commit type decides the release, so choose it for what the change does to users:
 

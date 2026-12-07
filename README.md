@@ -2,7 +2,7 @@
 
 > A next-generation command-line interface for DeepL translation and writing enhancement
 
-[![CI](https://github.com/DeepL/deepl-cli/actions/workflows/ci.yml/badge.svg)](https://github.com/DeepL/deepl-cli/actions/workflows/ci.yml)
+[![CI](https://github.com/DeepL/deepl-cli/actions/workflows/run_ci.yml/badge.svg)](https://github.com/DeepL/deepl-cli/actions/workflows/run_ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blueviolet.svg)](https://opensource.org/licenses/MIT)
 
 **DeepL CLI** is a comprehensive, developer-friendly command-line tool that integrates DeepL's powerful translation API and cutting-edge Write API for grammar and style enhancement. Built with TypeScript and designed for modern development workflows.
