@@ -1115,6 +1115,41 @@ describe('VoiceCommand', () => {
       expect(result).toContain('[de] Hallo Welt');
     });
 
+    it('should reject --source-language-mode fixed without --from', async () => {
+      await expect(
+        command.translate('test.mp3', {
+          to: 'de',
+          sourceLanguageMode: 'fixed',
+        })
+      ).rejects.toThrow(/--source-language-mode fixed requires --from/);
+      expect(mockService.translateFile).not.toHaveBeenCalled();
+    });
+
+    it('should reject --source-language-mode fixed without --from for stdin', async () => {
+      await expect(
+        command.translateFromStdin({ to: 'de', sourceLanguageMode: 'fixed' })
+      ).rejects.toThrow(/--source-language-mode fixed requires --from/);
+    });
+
+    it('should accept --source-language-mode fixed with --from', async () => {
+      mockService.translateFile.mockResolvedValue(mockResult);
+      const result = await command.translate('test.mp3', {
+        to: 'de',
+        from: 'en',
+        sourceLanguageMode: 'fixed',
+      });
+      expect(result).toContain('[de] Hallo Welt');
+    });
+
+    it('should accept --source-language-mode auto without --from', async () => {
+      mockService.translateFile.mockResolvedValue(mockResult);
+      const result = await command.translate('test.mp3', {
+        to: 'de',
+        sourceLanguageMode: 'auto',
+      });
+      expect(result).toContain('[de] Hallo Welt');
+    });
+
     it('should reject invalid content type', async () => {
       await expect(
         command.translate('test.mp3', { to: 'de', contentType: 'audio/wav' })

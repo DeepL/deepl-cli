@@ -165,8 +165,15 @@ export interface VoiceLanguagePair {
 export function validateVoiceOptions(options: {
   to: string;
   from?: string;
+  sourceLanguageMode?: string;
   contentType?: string;
 }): VoiceLanguagePair {
+  if (options.sourceLanguageMode === 'fixed' && !options.from) {
+    throw new ValidationError(
+      '--source-language-mode fixed requires --from <language>'
+    );
+  }
+
   // Matched case-insensitively and canonicalized to the spelling the Voice API
   // expects. The rest of the CLI accepts any casing and `deepl languages`
   // prints these codes lowercase, so requiring `zh-HANS` would reject the
