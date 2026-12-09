@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.0.1](https://github.com/DeepL/deepl-cli/compare/v2.0.0...v2.0.1) (2026-12-09)
+
+### Fixed
+
+* **voice:** require --from with --source-language-mode fixed ([9e33217](https://github.com/DeepL/deepl-cli/commit/9e332176b2670c9ed99627f4144d9b3e7b4b39c1))
+
 ## [2.0.0](https://github.com/DeepL/deepl-cli/compare/v1.2.0...v2.0.0) (2026-12-02)
 
 ### ⚠ BREAKING CHANGES
