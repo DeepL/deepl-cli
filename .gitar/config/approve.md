@@ -32,17 +32,6 @@ manifests.
 **Action:** Approve the merge request automatically and add the label
 `auto-approved`.
 
-## Rule: Re-approve after rebase
-
-**When:** The merge request was previously approved by at least one human
-reviewer, and the approval was reset solely because the author rebased or
-force-pushed. The substantive diff relative to the target branch is identical
-to the version that received the original approval, and no new commits with new
-logic or content were added since that approval.
-
-**Action:** Approve the merge request automatically and add the label
-`auto-approved`.
-
 ## Rule: Safe, backwards-compatible change
 
 **When:** All of the following hold for the merge request:
