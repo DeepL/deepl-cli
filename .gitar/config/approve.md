@@ -36,8 +36,6 @@ manifests.
 
 **When:** All of the following hold for the merge request:
 
-- **CI is green.** The pipeline for the latest commit has completed
-  successfully, with no failing, running, or pending required jobs.
 - **Tests cover the change if needed.** New or changed CLI behavior has
   matching unit, integration or e2e cases under `tests/`. Changes that
   genuinely need no tests, such as comments or log text, may omit them.
@@ -57,6 +55,9 @@ manifests.
   config file or `.deepl-sync.yaml` schema, a removed or renamed environment
   variable, a removed export from the package entry, a raised `engines.node`,
   or a change to the runtime dependencies in `package.json`.
+
+CI is enforced by the shared check rule `required-ci-jobs-passed` and by merge
+checks.
 
 **Action:** Approve the merge request automatically and add the label
 `auto-approved`.
