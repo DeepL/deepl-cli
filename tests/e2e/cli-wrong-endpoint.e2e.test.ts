@@ -19,6 +19,7 @@ const DOCS =
   ' You can find more info in our docs: https://developers.deepl.com/docs/getting-started/auth';
 const WRONG_HOST_KEY = 'other-plans-key:fx';
 const BAD_KEY = 'bad-key:fx';
+const DENIED_KEY = 'denied-key:fx';
 
 interface CLIResult {
   status: number | null;
@@ -45,7 +46,9 @@ describe('403 reporting E2E', () => {
             message:
               key === WRONG_HOST_KEY
                 ? `Wrong endpoint. Use https://api.deepl.com.${DOCS}`
-                : `Forbidden.${DOCS}`,
+                : key === DENIED_KEY
+                  ? 'This feature is not available on your plan.'
+                  : `Forbidden.${DOCS}`,
           })
         );
       });
@@ -76,7 +79,8 @@ describe('403 reporting E2E', () => {
   function run(
     args: string[],
     apiKey: string | undefined,
-    stdin?: string
+    stdin?: string,
+    cwd?: string
   ): Promise<CLIResult> {
     const env: NodeJS.ProcessEnv = {
       ...process.env,
@@ -86,7 +90,7 @@ describe('403 reporting E2E', () => {
     delete env['DEEPL_API_KEY'];
     if (apiKey !== undefined) env['DEEPL_API_KEY'] = apiKey;
     return new Promise((resolve) => {
-      const child = spawn('node', [CLI_PATH, ...args], { env });
+      const child = spawn('node', [CLI_PATH, ...args], { env, cwd });
       let stdout = '';
       let stderr = '';
       child.stdout.on('data', (c: Buffer) => (stdout += c.toString()));
@@ -149,5 +153,63 @@ describe('403 reporting E2E', () => {
       fs.readFileSync(path.join(configDir, 'config.json'), 'utf-8')
     ) as { auth?: { apiKey?: string } };
     expect(saved.auth?.apiKey).toBeUndefined();
+  });
+
+  describe('deepl sync', () => {
+    let projectRoot: string;
+
+    beforeEach(() => {
+      projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'deepl-403-sync-'));
+      fs.mkdirSync(path.join(projectRoot, 'locales', 'en'), {
+        recursive: true,
+      });
+      for (const name of ['app', 'errors']) {
+        fs.writeFileSync(
+          path.join(projectRoot, 'locales', 'en', `${name}.json`),
+          JSON.stringify({ hello: 'Hello', bye: 'Goodbye' }, null, 2) + '\n'
+        );
+      }
+      fs.writeFileSync(
+        path.join(projectRoot, '.deepl-sync.yaml'),
+        [
+          'version: 1',
+          'source_locale: en',
+          'target_locales:',
+          '  - de',
+          '  - fr',
+          'buckets:',
+          '  json:',
+          '    include:',
+          '      - "locales/en/*.json"',
+          '',
+        ].join('\n')
+      );
+    });
+
+    afterEach(() => {
+      fs.rmSync(projectRoot, { recursive: true, force: true });
+    });
+
+    it.each([
+      ['a wrong endpoint', WRONG_HOST_KEY, 'Wrong endpoint'],
+      ['an access-denied answer', DENIED_KEY, 'Access denied'],
+    ])(
+      'aborts once with exit 2 on %s instead of failing every file and locale',
+      async (_label, apiKey, message) => {
+        const result = await run(['sync'], apiKey, undefined, projectRoot);
+
+        expect(result.status).toBe(2);
+        expect(result.stderr).toContain(message);
+        const errorLines = result.stderr
+          .split('\n')
+          .filter((line) => line.startsWith('Error: '));
+        expect(errorLines).toHaveLength(1);
+        expect(errorLines[0]).toContain(message);
+        expect(result.stderr).not.toContain('Sync failed for locale');
+        expect(
+          fs.existsSync(path.join(projectRoot, 'locales', 'de', 'app.json'))
+        ).toBe(false);
+      }
+    );
   });
 });
