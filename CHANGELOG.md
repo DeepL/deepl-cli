@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.2](https://github.com/DeepL/deepl-cli/compare/v2.0.1...v2.0.2) (2026-12-28)
+
+### Fixed
+
+* **gitar:** Drop the CI-green approval criterion ([cf28f14](https://github.com/DeepL/deepl-cli/commit/cf28f14b0ecd7e1c90e045c0ab1d08de903792bd))
+* **gitar:** Drop the re-approval-after-rebase rule ([752ca51](https://github.com/DeepL/deepl-cli/commit/752ca51d6120eaff4c57a4fa0fb3d5e43ff7618a))
+
 ## [2.0.1](https://github.com/DeepL/deepl-cli/compare/v2.0.0...v2.0.1) (2026-12-09)
 
 ### Fixed

@@ -1,6 +1,6 @@
 {
   "name": "@deepl/cli",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "publishConfig": {
     "access": "public",
     "registry": "https://registry.npmjs.org/"
