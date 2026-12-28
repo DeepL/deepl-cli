@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.1.1](https://github.com/DeepL/deepl-cli/compare/v2.1.0...v2.1.1) (2026-12-28)
+
+### Fixed
+
+* **sync:** exit cleanly when sync --watch is stopped during startup ([1aec0f9](https://github.com/DeepL/deepl-cli/commit/1aec0f99a12364e52f42113a722067c258f49ed4))
+
 ## [2.1.0](https://github.com/DeepL/deepl-cli/compare/v2.0.2...v2.1.0) (2026-12-28)
 
 ### Added
