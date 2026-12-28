@@ -1,5 +1,23 @@
 # Changelog
 
+## [2.1.0](https://github.com/DeepL/deepl-cli/compare/v2.0.2...v2.1.0) (2026-12-28)
+
+### Added
+
+* **config:** add `config get --resolved-endpoint` to show which API endpoint requests use ([8b4cc45](https://github.com/DeepL/deepl-cli/commit/8b4cc456885e4bf85ba73d067f6f8d3c7db344e0))
+* **sync:** add a formatjs bucket that translates only defaultMessage, with descriptions as context ([9b8d551](https://github.com/DeepL/deepl-cli/commit/9b8d5514c51809ac3cb9e29484dfc2ceaabfd928))
+* **sync:** keep keys out of translation with per-bucket exclude_keys ([653f2e9](https://github.com/DeepL/deepl-cli/commit/653f2e9bb39b8b60c920a47b38cd31232201d367))
+* **sync:** run --frozen and --dry-run without an API key ([f16ba7e](https://github.com/DeepL/deepl-cli/commit/f16ba7eb97678c0f760e6868bc4398a03301c657))
+
+### Fixed
+
+* **auth:** report a key sent to the other plan's host as a wrong endpoint, not an invalid key ([4758dd6](https://github.com/DeepL/deepl-cli/commit/4758dd63384dd88e7d0abbcd39cae4c6c9a6ae92))
+* **endpoint:** warn when --api-url adds a port, path, credentials, query or fragment to a DeepL host ([5d7067a](https://github.com/DeepL/deepl-cli/commit/5d7067a7cc8d8f5910296337464b1f17a62ce386))
+* **sync:** never translate a top-level $schema in JSON files ([2cbfe8b](https://github.com/DeepL/deepl-cli/commit/2cbfe8bf0581ecb06016754149d2dbe09b6d0b35))
+* **sync:** send no context under --batch, even when a file has one key to translate ([e59769f](https://github.com/DeepL/deepl-cli/commit/e59769f44be00c02a3ed3df86dedf9b7e1ba3757))
+* **translate:** report a missing file path as not found instead of translating it as text ([7c6a64d](https://github.com/DeepL/deepl-cli/commit/7c6a64d8e0277e1e458671eeadc422e182dae481))
+* **translate:** stop suggesting a /v2 path for --api-url ([6cf87c2](https://github.com/DeepL/deepl-cli/commit/6cf87c2a9ebd87b5abb793db6482e220b665212f))
+
 ## [2.0.2](https://github.com/DeepL/deepl-cli/compare/v2.0.1...v2.0.2) (2026-12-28)
 
 ### Fixed
