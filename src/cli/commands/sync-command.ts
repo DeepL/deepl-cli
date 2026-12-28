@@ -401,10 +401,6 @@ export class SyncCommand {
       watchPaths.push(configPathResolved);
     }
 
-    Logger.info(
-      `Watching ${watchPaths.length} pattern(s) for changes (debounce: ${debounceMs}ms)...`
-    );
-
     const watcher = chokidar.watch(watchPaths, {
       cwd: config.projectRoot,
       ignoreInitial: true,
@@ -495,40 +491,63 @@ export class SyncCommand {
       },
     });
 
-    await controller.sweepStaleBackups();
-
-    debouncedHandle.current = attachDebouncedWatchLoop({
-      watcher,
-      onChange: (changedPaths) => {
-        pendingChangedPaths = changedPaths;
-        return controller.runOnce();
-      },
-      debounceMs,
-    });
-
     // Watch mode treats SIGINT/SIGTERM as its normal stop signal and shuts
     // down successfully, so the CLI's signal-exit must not force a failure code.
+    // Both are set up before the banner: once it says the command is watching,
+    // a signal must stop it cleanly, including during the backup sweep.
     claimGracefulShutdown();
 
-    await new Promise<void>((resolve) => {
-      const onStop = (): void => {
-        Logger.info('\nStopping watch...');
-        process.off('SIGINT', onStop);
-        process.off('SIGTERM', onStop);
-        process.off('SIGHUP', onHup);
-        void controller.shutdown().then(resolve);
-      };
-      const onHup = (): void => {
-        Logger.info('SIGHUP received — reloading sync config...');
-        void invalidateCache().catch((err) => {
-          const msg = err instanceof Error ? err.message : String(err);
-          Logger.error(`Failed to reload config: ${msg}`);
+    let sweep: Promise<void> = Promise.resolve();
+    let stopRequested = false;
+    let resolveStopped!: () => void;
+    const stopped = new Promise<void>((resolve) => (resolveStopped = resolve));
+    const onStop = (): void => {
+      // Repeated signals while shutting down are ignored; one shutdown runs.
+      if (stopRequested) return;
+      stopRequested = true;
+      Logger.info('\nStopping watch...');
+      // Let a running sweep finish rather than leave a backup half-handled.
+      void sweep
+        .catch(() => undefined)
+        .then(() => controller.shutdown())
+        .finally(resolveStopped);
+    };
+    const onHup = (): void => {
+      Logger.info('SIGHUP received — reloading sync config...');
+      void invalidateCache().catch((err) => {
+        const msg = err instanceof Error ? err.message : String(err);
+        Logger.error(`Failed to reload config: ${msg}`);
+      });
+    };
+    process.on('SIGINT', onStop);
+    process.on('SIGTERM', onStop);
+    process.on('SIGHUP', onHup);
+
+    try {
+      Logger.info(
+        `Watching ${watchPaths.length} pattern(s) for changes (debounce: ${debounceMs}ms)...`
+      );
+
+      sweep = controller.sweepStaleBackups();
+      await sweep;
+
+      if (!stopRequested) {
+        debouncedHandle.current = attachDebouncedWatchLoop({
+          watcher,
+          onChange: (changedPaths) => {
+            pendingChangedPaths = changedPaths;
+            return controller.runOnce();
+          },
+          debounceMs,
         });
-      };
-      process.on('SIGINT', onStop);
-      process.on('SIGTERM', onStop);
-      process.on('SIGHUP', onHup);
-    });
+      }
+
+      await stopped;
+    } finally {
+      process.off('SIGINT', onStop);
+      process.off('SIGTERM', onStop);
+      process.off('SIGHUP', onHup);
+    }
   }
 
   /**

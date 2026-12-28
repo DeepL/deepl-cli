@@ -5,6 +5,11 @@ import type {
   SyncFileResult,
 } from '../../../src/sync/sync-service';
 import { Logger } from '../../../src/utils/logger';
+import * as bakCleanup from '../../../src/sync/sync-bak-cleanup';
+import {
+  installSignalExit,
+  resetSignalExitForTests,
+} from '../../../src/utils/signal-exit';
 
 const mockExecFile = jest.fn(
   (
@@ -1300,10 +1305,10 @@ describe('SyncCommand', () => {
     }
 
     // watchAndSync's setup order is: dynamic import of chokidar/path -> resolve
-    // watch paths -> chokidar.watch() -> `await controller.sweepStaleBackups()`
-    // -> attachDebouncedWatchLoop() -> `process.on('SIGINT', ...)`. The last two
-    // run in one synchronous continuation, so `watcher.on` having been called
-    // means the SIGINT handler is registered too. That makes mockWatcherOn an
+    // watch paths -> chokidar.watch() -> `process.on('SIGINT', ...)` ->
+    // `await controller.sweepStaleBackups()` -> attachDebouncedWatchLoop(). The
+    // SIGINT handler is registered before the sweep, so `watcher.on` having been
+    // called means it is registered too. That makes mockWatcherOn an
     // observable readiness signal for the entire chain.
     //
     // Phase 1 waits for that signal rather than a fixed round count. chokidar
@@ -1637,6 +1642,69 @@ describe('SyncCommand', () => {
 
       expect(process.listenerCount('SIGINT')).toBe(sigintBaseline);
       expect(process.listenerCount('SIGTERM')).toBe(sigtermBaseline);
+    });
+
+    it('exits cleanly on a stop signal sent while the startup backup sweep is still running', async () => {
+      // The banner promises the command is watching, so from then on SIGTERM
+      // must be a clean stop. The sweep is held open to make startup slow
+      // deterministically, the way a large locale tree does.
+      let finishSweep!: () => void;
+      const sweepSpy = jest
+        .spyOn(bakCleanup, 'sweepStaleBackups')
+        .mockImplementation(
+          () => new Promise<void>((resolve) => (finishSweep = resolve))
+        );
+      resetSignalExitForTests();
+      const exitSpy = jest
+        .spyOn(process, 'exit')
+        .mockImplementation((() => undefined) as never);
+      const baseline = {
+        SIGINT: process.listeners('SIGINT'),
+        SIGTERM: process.listeners('SIGTERM'),
+        SIGHUP: process.listenerCount('SIGHUP'),
+      };
+      installSignalExit();
+      const command = new SyncCommand(createMockSyncService(makeResult()));
+
+      try {
+        const runPromise = command.run({ watch: true, debounce: 50 });
+        await flushUntil(
+          () => sweepSpy.mock.calls.length > 0,
+          'startup backup sweep'
+        );
+        const infoOutput = (): string =>
+          logInfoSpy.mock.calls.map((c: unknown[]) => String(c[0])).join('\n');
+        expect(infoOutput()).toContain('Watching');
+
+        process.emit('SIGTERM');
+        await flushRound();
+        // A second signal during shutdown neither forces an exit nor starts
+        // another shutdown.
+        process.emit('SIGINT');
+        await flushRound();
+
+        expect(exitSpy).not.toHaveBeenCalled();
+        // Shutdown waits for the sweep instead of cutting it short.
+        expect(mockWatcherClose).not.toHaveBeenCalled();
+
+        finishSweep();
+        await runPromise;
+
+        expect(exitSpy).not.toHaveBeenCalled();
+        expect(mockWatcherClose).toHaveBeenCalledTimes(1);
+        expect(mockWatcherOn).not.toHaveBeenCalled();
+        expect(infoOutput().match(/Stopping watch/g)).toHaveLength(1);
+        expect(process.listenerCount('SIGHUP')).toBe(baseline.SIGHUP);
+      } finally {
+        for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+          for (const l of process.listeners(signal)) {
+            if (!baseline[signal].includes(l)) process.off(signal, l);
+          }
+        }
+        resetSignalExitForTests();
+        exitSpy.mockRestore();
+        sweepSpy.mockRestore();
+      }
     });
 
     it('should log the number of watched patterns', async () => {
