@@ -1,4 +1,4 @@
-import { execSync } from 'child_process';
+import { exec, execSync } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
@@ -17,12 +17,27 @@ export interface CLIErrorResult {
   output: string;
 }
 
+export interface CLIAsyncResult extends CLIErrorResult {
+  stdout: string;
+  stderr: string;
+}
+
 export interface TestConfigDir {
   path: string;
   cleanup: () => void;
 }
 
 const CLI_PATH = path.join(process.cwd(), 'dist/cli/index.js');
+
+/**
+ * How long an async CLI run may take before it counts as hung. It is far above
+ * a normal run, even on a loaded CI runner, so it only ends a process that
+ * would never exit. A test awaiting such a run needs a jest timeout above it.
+ */
+export const CLI_HANG_TIMEOUT_MS = 20_000;
+
+/** A jest test timeout that leaves room for one async CLI run to be killed. */
+export const CLI_TEST_TIMEOUT_MS = CLI_HANG_TIMEOUT_MS + 10_000;
 
 export function createTestConfigDir(label: string): TestConfigDir {
   const dirPath = path.join(
@@ -228,6 +243,45 @@ export function makeNodeRunCLI(
     }
   }
 
+  /**
+   * Run a CLI command without blocking the test process, expecting any exit
+   * status. Resolves with the status, both streams, and `output` (stderr, or
+   * stdout when stderr is empty, as in runCLIExpectError). A run still going
+   * after `timeout` (default CLI_HANG_TIMEOUT_MS) is killed and rejects with
+   * the output it printed, so a hang never passes as an ordinary failure.
+   */
+  function runCLIAsync(
+    args: string,
+    options: CLIRunOptions = {}
+  ): Promise<CLIAsyncResult> {
+    const merged = mergeOptions(options);
+    const timeout = merged.timeout ?? CLI_HANG_TIMEOUT_MS;
+    return new Promise((resolve, reject) => {
+      exec(
+        `node ${cliPath} ${args}`,
+        { encoding: 'utf-8', env: buildEnv(configDir, merged), timeout },
+        (error, stdout, stderr) => {
+          if (error?.killed || error?.signal) {
+            reject(
+              new Error(
+                `deepl ${args} did not exit within ${timeout} ms and was killed ` +
+                  `(${error.signal ?? 'unknown signal'}). Output so far:\n` +
+                  `${stdout}${stderr}`
+              )
+            );
+            return;
+          }
+          resolve({
+            status: error?.code !== undefined ? Number(error.code) : 0,
+            output: stderr || stdout,
+            stdout,
+            stderr,
+          });
+        }
+      );
+    });
+  }
+
   function runCLIPipe(
     stdin: string,
     args: string,
@@ -268,5 +322,12 @@ export function makeNodeRunCLI(
     }
   }
 
-  return { runCLI, runCLIAll, runCLIExpectError, runCLIPipe, runCLIWithStdin };
+  return {
+    runCLI,
+    runCLIAll,
+    runCLIAsync,
+    runCLIExpectError,
+    runCLIPipe,
+    runCLIWithStdin,
+  };
 }

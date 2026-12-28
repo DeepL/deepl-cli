@@ -3,8 +3,10 @@ export {
   makeNodeRunCLI,
   createTestConfigDir,
   createTestDir,
+  CLI_TEST_TIMEOUT_MS,
   type CLIRunOptions,
   type CLIErrorResult,
+  type CLIAsyncResult,
   type TestConfigDir,
 } from './run-cli';
 

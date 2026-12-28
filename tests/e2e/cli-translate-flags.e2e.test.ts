@@ -9,10 +9,15 @@
  * are asserted centrally in tests/unit/docs/documented-surface.test.ts.
  */
 
-import { execSync } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
-import { createTestConfigDir, createTestDir, makeRunCLI } from '../helpers';
+import {
+  CLI_TEST_TIMEOUT_MS,
+  createTestConfigDir,
+  createTestDir,
+  makeNodeRunCLI,
+  makeRunCLI,
+} from '../helpers';
 
 describe('Translate CLI flags E2E', () => {
   const testConfig = createTestConfigDir('e2e-translate-flags');
@@ -264,69 +269,44 @@ describe('Translate CLI flags E2E', () => {
   });
 
   describe('--api-url HTTPS enforcement', () => {
-    const runCLIWithKey = (command: string): string => {
-      return execSync(command, {
-        encoding: 'utf-8',
-        timeout: 3000,
-        env: {
-          ...process.env,
-          DEEPL_CONFIG_DIR: testConfigDir,
-          DEEPL_API_KEY: 'fake-key-for-url-validation',
-        },
-      });
-    };
-
-    it('should reject http:// URLs for remote hosts', () => {
-      expect.assertions(2);
-      try {
-        runCLIWithKey(
-          'deepl translate "Hello" --to es --api-url http://evil-server.com/v2'
-        );
-      } catch (error: any) {
-        const output = error.stderr ?? error.stdout;
-        expect(output).toMatch(/Insecure HTTP URL rejected/i);
-        expect(output).toMatch(/credential exposure/i);
-      }
+    const { runCLIAsync } = makeNodeRunCLI(testConfigDir, {
+      apiKey: 'fake-key-for-url-validation',
     });
 
-    it('should accept https:// URLs', () => {
-      expect.assertions(2);
-      try {
-        // Nothing listens on port 9, so the request fails at connect time,
-        // after the URL check has let it through.
-        runCLIWithKey(
-          'deepl --max-retries 0 translate "Hello" --to es --api-url https://127.0.0.1:9/v2'
+    it(
+      'should reject http:// URLs for remote hosts',
+      async () => {
+        const result = await runCLIAsync(
+          'translate "Hello" --to es --api-url http://evil-server.com/v2'
         );
-      } catch (error: any) {
-        const output = error.stderr ?? error.stdout;
-        expect(output).not.toMatch(/Insecure HTTP URL rejected/i);
-        expect(output).toMatch(/ECONNREFUSED/);
-      }
-    });
 
-    it('should allow http://localhost for local testing', () => {
-      expect.assertions(1);
-      try {
-        runCLIWithKey(
-          'deepl translate "Hello" --to es --api-url http://localhost:3000/v2'
-        );
-      } catch (error: any) {
-        const output = error.stderr ?? error.stdout;
-        expect(output).not.toMatch(/Insecure HTTP URL rejected/i);
-      }
-    });
+        expect(result.status).not.toBe(0);
+        expect(result.output).toMatch(/Insecure HTTP URL rejected/i);
+        expect(result.output).toMatch(/credential exposure/i);
+      },
+      CLI_TEST_TIMEOUT_MS
+    );
 
-    it('should allow http://127.0.0.1 for local testing', () => {
-      expect.assertions(1);
-      try {
-        runCLIWithKey(
-          'deepl translate "Hello" --to es --api-url http://127.0.0.1:5000/v2'
+    // Nothing listens on these ports, so an accepted URL fails at connect time,
+    // after the URL check has let it through. --max-retries 0 skips the retry
+    // backoff so the CLI reports the refused connection at once.
+    it.each([
+      ['accept https:// URLs', 'https://127.0.0.1:9/v2'],
+      ['allow http://localhost for local testing', 'http://localhost:9/v2'],
+      ['allow http://127.0.0.1 for local testing', 'http://127.0.0.1:9/v2'],
+    ])(
+      'should %s',
+      async (_label, url) => {
+        const result = await runCLIAsync(
+          `--max-retries 0 translate "Hello" --to es --api-url ${url}`
         );
-      } catch (error: any) {
-        const output = error.stderr ?? error.stdout;
-        expect(output).not.toMatch(/Insecure HTTP URL rejected/i);
-      }
-    });
+
+        expect(result.status).not.toBe(0);
+        expect(result.output).not.toMatch(/Insecure HTTP URL rejected/i);
+        expect(result.output).toMatch(/ECONNREFUSED/);
+      },
+      CLI_TEST_TIMEOUT_MS
+    );
   });
 
   describe('choices validation for enum options', () => {

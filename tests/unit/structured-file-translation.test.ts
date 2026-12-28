@@ -582,8 +582,9 @@ describe('StructuredFileTranslationService', () => {
 
   describe('input size ceiling', () => {
     /**
-     * Writes a JSON file of at least `bytes` without holding it in memory.
-     * A real file is needed because the guard reads `fs.stat`, not the content.
+     * Writes a JSON file of at least `bytes` in a few large writes, so building
+     * it stays cheap on a loaded machine. A real file is needed because the
+     * guard reads `fs.stat`, not the content.
      */
     function writeJsonOfSize(filePath: string, bytes: number): void {
       const handle = fs.openSync(filePath, 'w');
@@ -592,10 +593,13 @@ describe('StructuredFileTranslationService', () => {
         let written = 2;
         let i = 0;
         while (written < bytes) {
-          const line = `  "key_${i}": "value ${i}",\n`;
-          fs.writeSync(handle, line);
-          written += line.length;
-          i += 1;
+          const lines: string[] = [];
+          for (let n = 0; n < 50_000 && written < bytes; n += 1, i += 1) {
+            const line = `  "key_${i}": "value ${i}",\n`;
+            lines.push(line);
+            written += line.length;
+          }
+          fs.writeSync(handle, lines.join(''));
         }
         fs.writeSync(handle, '  "last": "value"\n}\n');
       } finally {

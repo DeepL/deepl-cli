@@ -542,36 +542,85 @@ describe('xliff parser', () => {
       );
     }
 
-    const v12 = unclosedOpeners(4 * 1024 * 1024, '1.2');
-    const v20 = unclosedOpeners(4 * 1024 * 1024, '2.0');
+    // Timing one run against a fixed limit fails on a slow or busy machine.
+    // Instead, compare one run on an input GROWTH times larger with GROWTH runs
+    // on the smaller one: both handle the same number of bytes, so the ratio is
+    // about 1 for a linear scan and about GROWTH for a quadratic one, whatever
+    // the machine's speed. Each side keeps its fastest round, since load only
+    // ever adds time.
+    const SMALL_BYTES = 16 * 1024;
+    const GROWTH = 8;
+    const MAX_RATIO = 3;
+    const ROUNDS = 5;
 
-    it('should extract a 4 MiB v1.2 file of unclosed openers in linear time', () => {
+    function elapsedNs(fn: () => void): number {
       const start = process.hrtime.bigint();
-      parser.extract(v12);
-      const ms = Number(process.hrtime.bigint() - start) / 1e6;
-      expect(ms).toBeLessThan(2000);
+      fn();
+      return Number(process.hrtime.bigint() - start);
+    }
+
+    function superlinearRatio(
+      build: (bytes: number) => string,
+      run: (content: string) => void
+    ): number {
+      const small = build(SMALL_BYTES);
+      const large = build(SMALL_BYTES * GROWTH);
+      const runSmall = (): void => {
+        for (let i = 0; i < GROWTH; i++) run(small);
+      };
+      runSmall(); // warm-up, so the first timed round is not paying for JIT
+
+      let bestSmall = Infinity;
+      let bestLarge = Infinity;
+      for (let round = 0; round < ROUNDS; round++) {
+        bestSmall = Math.min(bestSmall, elapsedNs(runSmall));
+        bestLarge = Math.min(
+          bestLarge,
+          elapsedNs(() => run(large))
+        );
+        if (bestLarge / bestSmall < MAX_RATIO) break;
+      }
+      return bestLarge / bestSmall;
+    }
+
+    it('should extract a v1.2 file of unclosed openers in linear time', () => {
+      expect(
+        superlinearRatio(
+          (bytes) => unclosedOpeners(bytes, '1.2'),
+          (content) => parser.extract(content)
+        )
+      ).toBeLessThan(MAX_RATIO);
     });
 
-    it('should reconstruct a 4 MiB v1.2 file of unclosed openers in linear time', () => {
-      const start = process.hrtime.bigint();
-      parser.reconstruct(v12, [{ key: 'k', value: 'v', translation: 'w' }]);
-      const ms = Number(process.hrtime.bigint() - start) / 1e6;
-      expect(ms).toBeLessThan(2000);
+    it('should reconstruct a v1.2 file of unclosed openers in linear time', () => {
+      expect(
+        superlinearRatio(
+          (bytes) => unclosedOpeners(bytes, '1.2'),
+          (content) =>
+            parser.reconstruct(content, [
+              { key: 'k', value: 'v', translation: 'w' },
+            ])
+        )
+      ).toBeLessThan(MAX_RATIO);
     });
 
-    it('should extract a 4 MiB v2.0 file of unclosed openers in linear time', () => {
-      const start = process.hrtime.bigint();
-      parser.extract(v20);
-      const ms = Number(process.hrtime.bigint() - start) / 1e6;
-      expect(ms).toBeLessThan(2000);
+    it('should extract a v2.0 file of unclosed openers in linear time', () => {
+      expect(
+        superlinearRatio(
+          (bytes) => unclosedOpeners(bytes, '2.0'),
+          (content) => parser.extract(content)
+        )
+      ).toBeLessThan(MAX_RATIO);
     });
 
-    it('should scan a 4 MiB file for CDATA in translatable content in linear time', () => {
-      const withTrailingCdata = v12 + '<note><![CDATA[x]]></note>\n';
-      const start = process.hrtime.bigint();
-      parser.extract(withTrailingCdata);
-      const ms = Number(process.hrtime.bigint() - start) / 1e6;
-      expect(ms).toBeLessThan(2000);
+    it('should scan a file for CDATA in translatable content in linear time', () => {
+      expect(
+        superlinearRatio(
+          (bytes) =>
+            unclosedOpeners(bytes, '1.2') + '<note><![CDATA[x]]></note>\n',
+          (content) => parser.extract(content)
+        )
+      ).toBeLessThan(MAX_RATIO);
     });
   });
 });
