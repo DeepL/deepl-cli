@@ -1283,18 +1283,35 @@ describe('WatchService', () => {
     });
 
     it('should translate a source file named like an output file when it is outside the output directory', async () => {
+      jest.useFakeTimers({ doNotFake: ['nextTick'] });
+      const warn = jest.spyOn(Logger, 'warn').mockImplementation(() => {});
       const testFile = path.join(testDir, 'pricing.es.md');
+      const outputDir = path.join(testDir, 'output');
       fs.writeFileSync(testFile, 'Precios');
+
+      mockFileTranslationService.translateFile.mockResolvedValue(undefined);
 
       const onChange = jest.fn();
       watchService.watch(testDir, {
         targetLangs: ['es' as const],
-        outputDir: path.join(testDir, 'output'),
+        outputDir,
         onChange,
       });
       watchService.handleFileChange(testFile);
 
       expect(onChange).toHaveBeenCalledWith(testFile);
+
+      jest.advanceTimersByTime(300);
+      await flushPromises();
+
+      expect(mockFileTranslationService.translateFile).toHaveBeenCalledTimes(1);
+      expect(mockFileTranslationService.translateFile).toHaveBeenCalledWith(
+        testFile,
+        path.join(outputDir, 'pricing.es.es.md'),
+        expect.objectContaining({ targetLang: 'es' }),
+        expect.anything()
+      );
+      expect(warn).not.toHaveBeenCalled();
     });
 
     it('should still ignore an output-named file inside the output directory', async () => {
@@ -1315,6 +1332,7 @@ describe('WatchService', () => {
     });
 
     it('should warn once per file when it skips a file it did not write', async () => {
+      jest.useFakeTimers({ doNotFake: ['nextTick'] });
       const warn = jest.spyOn(Logger, 'warn').mockImplementation(() => {});
       const testFile = path.join(testDir, 'pricing.es.md');
       fs.writeFileSync(testFile, 'Precios');
@@ -1326,8 +1344,13 @@ describe('WatchService', () => {
       watchService.handleFileChange(testFile);
       watchService.handleFileChange(testFile);
 
+      jest.advanceTimersByTime(300);
+      await flushPromises();
+
       expect(warn).toHaveBeenCalledTimes(1);
       expect(warn.mock.calls[0]!.join(' ')).toContain('pricing.es.md');
+      expect(warn.mock.calls[0]!.join(' ')).toContain('output directory');
+      expect(mockFileTranslationService.translateFile).not.toHaveBeenCalled();
     });
 
     it('should not warn about an output file it wrote itself', async () => {
@@ -1346,7 +1369,16 @@ describe('WatchService', () => {
       jest.advanceTimersByTime(350);
       await flushPromises();
 
+      expect(mockFileTranslationService.translateFile).toHaveBeenCalledWith(
+        testFile,
+        path.join(testDir, 'doc.es.md'),
+        expect.objectContaining({ targetLang: 'es' }),
+        expect.anything()
+      );
+
       watchService.handleFileChange(path.join(testDir, 'doc.es.md'));
+      jest.advanceTimersByTime(350);
+      await flushPromises();
 
       expect(mockFileTranslationService.translateFile).toHaveBeenCalledTimes(1);
       expect(warn).not.toHaveBeenCalled();

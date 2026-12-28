@@ -70,12 +70,17 @@ describe('deepl sync --watch (subprocess)', () => {
       fs.rmSync(configDir, { recursive: true, force: true });
   });
 
-  function waitForMarker(marker: RegExp, timeoutMs: number): Promise<boolean> {
+  function waitForMarker(
+    marker: RegExp,
+    timeoutMs: number,
+    onPoll?: () => void
+  ): Promise<boolean> {
     return new Promise((resolve) => {
       const start = Date.now();
       const check = (): void => {
         if (marker.test(combined)) return resolve(true);
         if (Date.now() - start >= timeoutMs) return resolve(false);
+        onPoll?.();
         setTimeout(check, 50);
       };
       check();
@@ -97,6 +102,12 @@ describe('deepl sync --watch (subprocess)', () => {
         stdio: ['ignore', 'pipe', 'pipe'],
       }
     );
+    const exitPromise = new Promise<{
+      code: number | null;
+      signal: NodeJS.Signals | null;
+    }>((resolve) => {
+      child!.once('exit', (code, signal) => resolve({ code, signal }));
+    });
     child.stdout?.on('data', (chunk: Buffer) => {
       combined += chunk.toString();
     });
@@ -104,33 +115,61 @@ describe('deepl sync --watch (subprocess)', () => {
       combined += chunk.toString();
     });
 
-    // Wait for chokidar to warm up and print the "Watching..." banner.
-    const watching = await waitForMarker(/Watching .* pattern/i, 5000);
-    expect(watching).toBe(true);
+    const watching = await waitForMarker(/Watching .* pattern/i, 15000);
+    if (!watching) {
+      throw new Error(`No watch banner. Output:\n${combined}`);
+    }
 
-    // Modify the source file to trigger a change event.
-    fs.writeFileSync(
-      path.join(tmpDir, 'locales', 'en.json'),
-      JSON.stringify({ greeting: 'Hello', farewell: 'Goodbye' }, null, 2) + '\n'
+    // The banner is printed before chokidar is ready, and ignoreInitial drops
+    // anything that happens during its initial scan, so one early write can go
+    // unnoticed. Rewrite the source with new content every half second until
+    // the watcher reports the change.
+    const sourcePath = path.join(tmpDir, 'locales', 'en.json');
+    let edits = 0;
+    let lastEditAt = 0;
+    const editSource = (): void => {
+      if (Date.now() - lastEditAt < 500) return;
+      lastEditAt = Date.now();
+      edits++;
+      fs.writeFileSync(
+        sourcePath,
+        JSON.stringify(
+          { greeting: 'Hello', farewell: `Goodbye ${edits}` },
+          null,
+          2
+        ) + '\n'
+      );
+    };
+    const detected = await waitForMarker(
+      /Change detected, syncing\.\.\./,
+      30000,
+      editSource
     );
+    if (!detected) {
+      throw new Error(
+        `Change not detected after ${edits} edit(s). Output:\n${combined}`
+      );
+    }
 
-    // Wait up to 3s for the subprocess to register the change and start a sync cycle.
-    // Keep the marker loose — exact log format is not a contract.
-    const detected = await waitForMarker(/detected|syncing|change/i, 3000);
-    expect(detected).toBe(true);
-
-    const exitPromise = new Promise<number | null>((resolve) => {
-      child!.once('exit', (code) => resolve(code));
-    });
     child.kill('SIGTERM');
-    const code = await Promise.race([
+    let exitTimer: NodeJS.Timeout | undefined;
+    const exit = await Promise.race([
       exitPromise,
-      new Promise<number | null>((resolve) =>
-        setTimeout(() => resolve(-1), 3000)
-      ),
+      new Promise<'timeout'>((resolve) => {
+        exitTimer = setTimeout(() => resolve('timeout'), 15000);
+      }),
     ]);
+    clearTimeout(exitTimer);
 
-    // SIGTERM should lead to a clean exit (code 0, or signal-based null on some platforms).
-    expect(code === 0 || code === null).toBe(true);
-  }, 15000);
+    const outcome =
+      exit === 'timeout'
+        ? 'no exit within 15000ms of SIGTERM'
+        : `exit code ${String(exit.code)}, signal ${String(exit.signal)}`;
+    if (exit === 'timeout' || exit.code !== 0) {
+      throw new Error(
+        `Expected a clean exit after SIGTERM, got ${outcome}. Output:\n${combined}`
+      );
+    }
+    expect(exit).toEqual({ code: 0, signal: null });
+  }, 75000);
 });
