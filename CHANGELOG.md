@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.1.4](https://github.com/DeepL/deepl-cli/compare/v2.1.3...v2.1.4) (2026-12-29)
+
+### Fixed
+
+* **deps:** update dependency ora to v10 ([9cab9d3](https://github.com/DeepL/deepl-cli/commit/9cab9d32965d45e013c227d9157db28fa79782ee))
+
 ## [2.1.3](https://github.com/DeepL/deepl-cli/compare/v2.1.2...v2.1.3) (2026-12-29)
 
 ### Fixed
