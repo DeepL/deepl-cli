@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.1.2](https://github.com/DeepL/deepl-cli/compare/v2.1.1...v2.1.2) (2026-12-29)
+
+### Fixed
+
+* **deps:** update dependency chokidar to v6 ([cd9171c](https://github.com/DeepL/deepl-cli/commit/cd9171caee8096c632d5a574867751763f037221))
+
 ## [2.1.1](https://github.com/DeepL/deepl-cli/compare/v2.1.0...v2.1.1) (2026-12-28)
 
 ### Fixed
