@@ -28,12 +28,47 @@
       groupName: "dev dependencies",
     },
     {
-      description: "Automerge minor and patch updates once the pipeline passes",
-      matchUpdateTypes: ["minor", "patch"],
+      // The CLI is an application and CI tests its behaviour, so a major of a bundled
+      // dependency is not breaking for users by itself. Majors keep their own MRs
+      // (separateMajorMinor), so one that fails CI does not hold back the others.
+      // `engines` is excluded here (and below), as raising it drops users' Node.js versions.
+      description: "Automerge every update once the pipeline passes, except engines",
+      matchUpdateTypes: [
+        "major",
+        "minor",
+        "patch",
+        "pin",
+        "digest",
+        "pinDigest",
+        "replacement",
+        "lockFileMaintenance",
+      ],
+      // Not matchDepTypes ["!engines"]: that never matches updates without a depType,
+      // such as lockFileMaintenance or .nvmrc.
+      matchJsonata: ["$not(depType = 'engines')"],
       minimumReleaseAgeBehaviour: "timestamp-optional",
       addLabels: ["automerge"],
       automerge: true,
       autoApprove: true,
+    },
+    {
+      // These have no release timestamp, so a minimum age would keep the
+      // renovate/stability-days check pending forever.
+      description: "Pins and lock file maintenance have no release age to wait for",
+      matchUpdateTypes: ["pin", "lockFileMaintenance"],
+      minimumReleaseAge: null,
+    },
+    {
+      // Release constraints are compared with `engines.node` in package.json.
+      description: "Runtime dependencies never get a release that needs a newer Node.js than engines.node",
+      matchDepTypes: ["dependencies"],
+      constraintsFiltering: "strict",
+    },
+    {
+      description: "Raising the supported Node.js or npm version is breaking for users, so a human merges it",
+      matchDepTypes: ["engines"],
+      automerge: false,
+      autoApprove: false,
     },
   ],
 }
