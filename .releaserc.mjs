@@ -26,6 +26,8 @@ function finalizeContext(context) {
   return { ...context, noteGroups };
 }
 
+// The release job's CI image ships semantic-release with these plugins and the
+// conventionalcommits preset, so they are deliberately not in devDependencies.
 export default {
   branches: ['main'],
   repositoryUrl: gitlabProjectUrl ? `${gitlabProjectUrl}.git` : undefined,

@@ -18,10 +18,6 @@
   },
   packageRules: [
     {
-      matchPackageNames: ["conventional-changelog-conventionalcommits"],
-      allowedVersions: "<10",
-    },
-    {
       description: "One MR for the dev tooling, none of which cuts a release",
       matchDepTypes: ["devDependencies"],
       matchUpdateTypes: ["minor", "patch", "pin"],
