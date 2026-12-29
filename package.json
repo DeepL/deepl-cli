@@ -85,7 +85,7 @@
     "chokidar": "^6.0.0",
     "cli-table3": "^0.6.5",
     "commander": "^15.0.0",
-    "diff": "^9.0.0",
+    "diff": "^10.0.0",
     "fast-glob": "^3.3.3",
     "form-data": "^4.0.4",
     "minimatch": "^11.0.8",
