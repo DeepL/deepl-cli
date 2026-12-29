@@ -70,20 +70,13 @@ export default {
         types: ['node', 'jest'],
       },
     }],
-    '^.+\\.jsx?$': ['ts-jest', {
-      tsconfig: {
-        strict: true,
-        esModuleInterop: true,
-        skipLibCheck: true,
-        allowJs: true,
-        types: ['node', 'jest'],
-      },
-    }],
+    '^.+\\.m?jsx?$': '<rootDir>/tests/helpers/esm-to-cjs-transformer.cjs',
   },
 
-  // Transform ESM packages
+  // Transform ESM packages. nock and its @mswjs/interceptors dependency are
+  // ESM-only; tests/helpers/esm-to-cjs-transformer.cjs compiles them to CommonJS.
   transformIgnorePatterns: [
-    'node_modules/(?!(p-limit|yocto-queue|fast-glob|chalk|chokidar|readdirp|commander|fast-check)/)',
+    'node_modules/(?!(p-limit|yocto-queue|fast-glob|chalk|chokidar|readdirp|commander|fast-check|nock|@mswjs/interceptors|@open-draft/until|rettime)/)',
   ],
 
   // Setup files
@@ -106,8 +99,7 @@ export default {
   //
   // Nothing available here suppresses it: the teardown in tests/setup.ts and
   // HttpClient.destroy() never own that socket, `forceExit` fires too late, and
-  // `--runInBand` avoids it at ~5x wall clock. Going past interceptors 0.41 is
-  // untested — 0.42 is ESM-only and fails the CJS transform.
+  // `--runInBand` avoids it at ~5x wall clock.
   //
   // Audit real leaks with `npm run test:debug` by handle type, not count:
   // anything but HTTPINCOMINGMESSAGE from @mswjs/interceptors is new.

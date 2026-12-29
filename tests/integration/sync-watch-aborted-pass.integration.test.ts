@@ -18,6 +18,7 @@ import * as os from 'os';
 jest.unmock('fast-glob');
 
 import nock from 'nock';
+import { withRequestBody } from '../helpers/nock-setup';
 
 import { createWatchController } from '../../src/cli/commands/sync-command';
 import { loadSyncConfig } from '../../src/sync/sync-config';
@@ -89,15 +90,18 @@ describe('watch pass that aborts after rewriting a target', () => {
   function replyThenFailSecondLocale(): void {
     nock(DEEPL_FREE_API_URL)
       .post('/v2/translate')
-      .reply(200, (_uri, body) => {
-        const texts = new URLSearchParams(body as string).getAll('text');
-        return {
-          translations: texts.map((t) => ({
-            text: `MT ${t}`,
-            detected_source_language: 'EN',
-          })),
-        };
-      });
+      .reply(
+        200,
+        withRequestBody((_uri, body) => {
+          const texts = new URLSearchParams(body as string).getAll('text');
+          return {
+            translations: texts.map((t) => ({
+              text: `MT ${t}`,
+              detected_source_language: 'EN',
+            })),
+          };
+        })
+      );
     nock(DEEPL_FREE_API_URL)
       .post('/v2/translate')
       .reply(403, { message: 'Authorization failed' });
@@ -142,15 +146,18 @@ describe('watch pass that aborts after rewriting a target', () => {
     nock(DEEPL_FREE_API_URL)
       .persist()
       .post('/v2/translate')
-      .reply(200, (_uri, body) => {
-        const texts = new URLSearchParams(body as string).getAll('text');
-        return {
-          translations: texts.map((t) => ({
-            text: `MT ${t}`,
-            detected_source_language: 'EN',
-          })),
-        };
-      });
+      .reply(
+        200,
+        withRequestBody((_uri, body) => {
+          const texts = new URLSearchParams(body as string).getAll('text');
+          return {
+            translations: texts.map((t) => ({
+              text: `MT ${t}`,
+              detected_source_language: 'EN',
+            })),
+          };
+        })
+      );
 
     await makeController().runOnce();
 

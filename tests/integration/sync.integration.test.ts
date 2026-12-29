@@ -6,6 +6,7 @@ import * as querystring from 'querystring';
 jest.unmock('fast-glob');
 
 import nock from 'nock';
+import { withRequestBody } from '../helpers/nock-setup';
 import { SyncService } from '../../src/sync/sync-service';
 import { TranslationService } from '../../src/services/translation';
 import { GlossaryService } from '../../src/services/glossary';
@@ -197,14 +198,17 @@ describe('Sync Integration', () => {
       // translation readable in the target file.
       nock(DEEPL_FREE_API_URL)
         .post('/v2/translate')
-        .reply(200, (_uri, body) => ({
-          translations: new URLSearchParams(String(body))
-            .getAll('text')
-            .map((text) => ({
-              text: `XX ${text}`,
-              detected_source_language: 'EN',
-            })),
-        }));
+        .reply(
+          200,
+          withRequestBody((_uri, body) => ({
+            translations: new URLSearchParams(String(body))
+              .getAll('text')
+              .map((text) => ({
+                text: `XX ${text}`,
+                detected_source_language: 'EN',
+              })),
+          }))
+        );
 
       const config = await loadSyncConfig(tmpDir);
       await syncService.sync(config);
@@ -245,14 +249,17 @@ buckets:
 
       nock(DEEPL_FREE_API_URL)
         .post('/v2/translate')
-        .reply(200, (_uri, body) => ({
-          translations: new URLSearchParams(String(body))
-            .getAll('text')
-            .map((text) => ({
-              text: `XX ${text}`,
-              detected_source_language: 'EN',
-            })),
-        }));
+        .reply(
+          200,
+          withRequestBody((_uri, body) => ({
+            translations: new URLSearchParams(String(body))
+              .getAll('text')
+              .map((text) => ({
+                text: `XX ${text}`,
+                detected_source_language: 'EN',
+              })),
+          }))
+        );
 
       const config = await loadSyncConfig(tmpDir);
       const result = await syncService.sync(config);
@@ -1187,16 +1194,19 @@ buckets:
           const texts = getTexts(body);
           return texts.length === 2;
         })
-        .reply(200, (_uri: string, rawBody: unknown) => {
-          const texts = getTexts(rawBody);
-          return {
-            translations: texts.map((t) => ({
-              text: t.replace(/item(s?)/, 'Artikel'),
-              detected_source_language: 'EN',
-              billed_characters: 7,
-            })),
-          };
-        });
+        .reply(
+          200,
+          withRequestBody((_uri: string, rawBody: unknown) => {
+            const texts = getTexts(rawBody);
+            return {
+              translations: texts.map((t) => ({
+                text: t.replace(/item(s?)/, 'Artikel'),
+                detected_source_language: 'EN',
+                billed_characters: 7,
+              })),
+            };
+          })
+        );
 
       const config = await loadSyncConfig(tmpDir);
       const result = await syncService.sync(config);
@@ -1275,18 +1285,21 @@ buckets:
           const texts = getTexts(body);
           return texts.length >= 1 && texts[0] !== 'Hello';
         })
-        .reply(200, (_uri: string, rawBody: unknown) => {
-          const texts = getTexts(rawBody);
-          return {
-            translations: texts.map((t) => ({
-              text: t.replace(/widget(s?)/, (_m, s: string) =>
-                s ? 'Widgets' : 'Widget'
-              ),
-              detected_source_language: 'EN',
-              billed_characters: 7,
-            })),
-          };
-        })
+        .reply(
+          200,
+          withRequestBody((_uri: string, rawBody: unknown) => {
+            const texts = getTexts(rawBody);
+            return {
+              translations: texts.map((t) => ({
+                text: t.replace(/widget(s?)/, (_m, s: string) =>
+                  s ? 'Widgets' : 'Widget'
+                ),
+                detected_source_language: 'EN',
+                billed_characters: 7,
+              })),
+            };
+          })
+        )
         .persist();
 
       const config = await loadSyncConfig(tmpDir);
@@ -1384,28 +1397,31 @@ export function Page() {
       nock(DEEPL_FREE_API_URL)
         .post('/v2/translate')
         .times(10)
-        .reply(200, (_uri: string, rawBody: unknown) => {
-          const parsed = parseNockBody(rawBody);
-          const texts = getTexts(rawBody);
-          const context = parsed['context'];
-          const instructions = parsed['custom_instructions'];
-          translateCalls.push({
-            texts,
-            context: Array.isArray(context) ? context[0] : context,
-            instructions: instructions
-              ? Array.isArray(instructions)
-                ? instructions
-                : [instructions]
-              : undefined,
-          });
-          return {
-            translations: texts.map((t) => ({
-              text: t + '_DE',
-              detected_source_language: 'EN',
-              billed_characters: t.length,
-            })),
-          };
-        });
+        .reply(
+          200,
+          withRequestBody((_uri: string, rawBody: unknown) => {
+            const parsed = parseNockBody(rawBody);
+            const texts = getTexts(rawBody);
+            const context = parsed['context'];
+            const instructions = parsed['custom_instructions'];
+            translateCalls.push({
+              texts,
+              context: Array.isArray(context) ? context[0] : context,
+              instructions: instructions
+                ? Array.isArray(instructions)
+                  ? instructions
+                  : [instructions]
+                : undefined,
+            });
+            return {
+              translations: texts.map((t) => ({
+                text: t + '_DE',
+                detected_source_language: 'EN',
+                billed_characters: t.length,
+              })),
+            };
+          })
+        );
 
       const config = await loadSyncConfig(tmpDir);
       const result = await syncService.sync(config);
@@ -1479,22 +1495,25 @@ export function Layout() {
       nock(DEEPL_FREE_API_URL)
         .post('/v2/translate')
         .times(10)
-        .reply(200, (_uri: string, rawBody: unknown) => {
-          const parsed = parseNockBody(rawBody);
-          const texts = getTexts(rawBody);
-          const context = parsed['context'];
-          translateCalls.push({
-            texts,
-            context: Array.isArray(context) ? context[0] : context,
-          });
-          return {
-            translations: texts.map((t) => ({
-              text: t + '_DE',
-              detected_source_language: 'EN',
-              billed_characters: t.length,
-            })),
-          };
-        });
+        .reply(
+          200,
+          withRequestBody((_uri: string, rawBody: unknown) => {
+            const parsed = parseNockBody(rawBody);
+            const texts = getTexts(rawBody);
+            const context = parsed['context'];
+            translateCalls.push({
+              texts,
+              context: Array.isArray(context) ? context[0] : context,
+            });
+            return {
+              translations: texts.map((t) => ({
+                text: t + '_DE',
+                detected_source_language: 'EN',
+                billed_characters: t.length,
+              })),
+            };
+          })
+        );
 
       const config = await loadSyncConfig(tmpDir);
       const result = await syncService.sync(config);
@@ -1591,32 +1610,37 @@ buckets:
       nock(DEEPL_FREE_API_URL)
         .post('/v2/translate')
         .times(5)
-        .reply(200, (_uri: string, rawBody: unknown) => {
-          const parsed = parseNockBody(rawBody);
-          const targetLang = parsed['target_lang'];
-          calledLocales.push(
-            Array.isArray(targetLang) ? targetLang[0]! : (targetLang as string)
-          );
-          return {
-            translations: [
-              {
-                text: 'Au revoir',
-                detected_source_language: 'EN',
-                billed_characters: 10,
-              },
-              {
-                text: 'Bonjour',
-                detected_source_language: 'EN',
-                billed_characters: 7,
-              },
-              {
-                text: 'Bienvenue',
-                detected_source_language: 'EN',
-                billed_characters: 9,
-              },
-            ],
-          };
-        });
+        .reply(
+          200,
+          withRequestBody((_uri: string, rawBody: unknown) => {
+            const parsed = parseNockBody(rawBody);
+            const targetLang = parsed['target_lang'];
+            calledLocales.push(
+              Array.isArray(targetLang)
+                ? targetLang[0]!
+                : (targetLang as string)
+            );
+            return {
+              translations: [
+                {
+                  text: 'Au revoir',
+                  detected_source_language: 'EN',
+                  billed_characters: 10,
+                },
+                {
+                  text: 'Bonjour',
+                  detected_source_language: 'EN',
+                  billed_characters: 7,
+                },
+                {
+                  text: 'Bienvenue',
+                  detected_source_language: 'EN',
+                  billed_characters: 9,
+                },
+              ],
+            };
+          })
+        );
 
       const secondConfig = await loadSyncConfig(tmpDir);
       const secondResult = await syncService.sync(secondConfig);
@@ -2814,31 +2838,34 @@ describe('Sync Integration — translation memory', () => {
     return nock(DEEPL_FREE_API_URL)
       .post('/v2/translate')
       .times(times)
-      .reply(200, (_uri: string, rawBody: unknown) => {
-        const parsed = parseNockBody(rawBody);
-        const targetLangRaw = parsed['target_lang'];
-        const targetLang = Array.isArray(targetLangRaw)
-          ? targetLangRaw[0]!
-          : (targetLangRaw as string);
-        const tmIdRaw = parsed['translation_memory_id'];
-        const tmThresholdRaw = parsed['translation_memory_threshold'];
-        capture.push({
-          targetLang,
-          tmId: Array.isArray(tmIdRaw) ? tmIdRaw[0] : tmIdRaw,
-          tmThreshold: Array.isArray(tmThresholdRaw)
-            ? tmThresholdRaw[0]
-            : tmThresholdRaw,
-          body: parsed,
-        });
-        const texts = getTexts(rawBody);
-        return {
-          translations: texts.map((t) => ({
-            text: `${t}_${targetLang}`,
-            detected_source_language: 'EN',
-            billed_characters: t.length,
-          })),
-        };
-      });
+      .reply(
+        200,
+        withRequestBody((_uri: string, rawBody: unknown) => {
+          const parsed = parseNockBody(rawBody);
+          const targetLangRaw = parsed['target_lang'];
+          const targetLang = Array.isArray(targetLangRaw)
+            ? targetLangRaw[0]!
+            : (targetLangRaw as string);
+          const tmIdRaw = parsed['translation_memory_id'];
+          const tmThresholdRaw = parsed['translation_memory_threshold'];
+          capture.push({
+            targetLang,
+            tmId: Array.isArray(tmIdRaw) ? tmIdRaw[0] : tmIdRaw,
+            tmThreshold: Array.isArray(tmThresholdRaw)
+              ? tmThresholdRaw[0]
+              : tmThresholdRaw,
+            body: parsed,
+          });
+          const texts = getTexts(rawBody);
+          return {
+            translations: texts.map((t) => ({
+              text: `${t}_${targetLang}`,
+              detected_source_language: 'EN',
+              billed_characters: t.length,
+            })),
+          };
+        })
+      );
   }
 
   // ---- 1. Top-level-only TM ----

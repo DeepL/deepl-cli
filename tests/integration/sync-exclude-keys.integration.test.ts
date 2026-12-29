@@ -11,6 +11,7 @@ import * as os from 'os';
 jest.unmock('fast-glob');
 
 import nock from 'nock';
+import { withRequestBody } from '../helpers/nock-setup';
 
 import { loadSyncConfig } from '../../src/sync/sync-config';
 import { computeSyncStatus } from '../../src/sync/sync-status';
@@ -35,19 +36,22 @@ function replyCapturing(sent: string[]): nock.Scope {
   return nock(DEEPL_FREE_API_URL)
     .persist()
     .post('/v2/translate')
-    .reply(200, (_uri, body) => {
-      const params = new URLSearchParams(body as string);
-      const texts = params.getAll('text');
-      sent.push(...texts);
-      const lang = params.get('target_lang') ?? '';
-      return {
-        translations: texts.map((t) => ({
-          text: `[${lang}] ${t}`,
-          detected_source_language: 'EN',
-          billed_characters: t.length,
-        })),
-      };
-    });
+    .reply(
+      200,
+      withRequestBody((_uri, body) => {
+        const params = new URLSearchParams(body as string);
+        const texts = params.getAll('text');
+        sent.push(...texts);
+        const lang = params.get('target_lang') ?? '';
+        return {
+          translations: texts.map((t) => ({
+            text: `[${lang}] ${t}`,
+            detected_source_language: 'EN',
+            billed_characters: t.length,
+          })),
+        };
+      })
+    );
 }
 
 describe('sync with exclude_keys', () => {
@@ -269,10 +273,13 @@ describe('sync with exclude_keys', () => {
       nock(TMS_BASE)
         .persist()
         .put(new RegExp(`/api/projects/${TMS_PROJECT}/keys/.+`))
-        .reply(200, (uri: string) => {
-          pushedKeys.push(decodeURIComponent(uri.split('/keys/')[1]!));
-          return {};
-        });
+        .reply(
+          200,
+          withRequestBody((uri: string) => {
+            pushedKeys.push(decodeURIComponent(uri.split('/keys/')[1]!));
+            return {};
+          })
+        );
 
       const result = await pushTranslations(config, client, harness.registry);
 

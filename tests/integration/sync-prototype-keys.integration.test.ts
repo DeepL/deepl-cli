@@ -6,6 +6,7 @@ import * as querystring from 'querystring';
 jest.unmock('fast-glob');
 
 import nock from 'nock';
+import { withRequestBody } from '../helpers/nock-setup';
 import { SyncService } from '../../src/sync/sync-service';
 import { TranslationService } from '../../src/services/translation';
 import { GlossaryService } from '../../src/services/glossary';
@@ -83,17 +84,20 @@ describe('Sync with prototype-named i18n keys', () => {
     nock(DEEPL_FREE_API_URL)
       .persist()
       .post('/v2/translate')
-      .reply(200, (_uri, body) => {
-        const texts = getTexts(body);
-        sentTexts.push(texts);
-        return {
-          translations: texts.map((t) => ({
-            text: `de:${t}`,
-            detected_source_language: 'EN',
-            billed_characters: t.length,
-          })),
-        };
-      });
+      .reply(
+        200,
+        withRequestBody((_uri, body) => {
+          const texts = getTexts(body);
+          sentTexts.push(texts);
+          return {
+            translations: texts.map((t) => ({
+              text: `de:${t}`,
+              detected_source_language: 'EN',
+              billed_characters: t.length,
+            })),
+          };
+        })
+      );
   });
 
   afterEach(() => {

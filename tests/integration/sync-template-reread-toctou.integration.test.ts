@@ -18,6 +18,7 @@ import * as os from 'os';
 jest.unmock('fast-glob');
 
 import nock from 'nock';
+import { withRequestBody } from '../helpers/nock-setup';
 
 import { loadSyncConfig } from '../../src/sync/sync-config';
 import { createSyncHarness, writeSyncConfig } from '../helpers/sync-harness';
@@ -80,17 +81,20 @@ describeIfNotRoot('target file that becomes unreadable mid-run', () => {
     nock(DEEPL_FREE_API_URL)
       .persist()
       .post('/v2/translate')
-      .reply(200, (_uri, body) => {
-        fs.chmodSync(dePath(), 0o000);
-        const texts = new URLSearchParams(body as string).getAll('text');
-        return {
-          translations: texts.map((t) => ({
-            text: `[MT] ${t}`,
-            detected_source_language: 'EN',
-            billed_characters: t.length,
-          })),
-        };
-      });
+      .reply(
+        200,
+        withRequestBody((_uri, body) => {
+          fs.chmodSync(dePath(), 0o000);
+          const texts = new URLSearchParams(body as string).getAll('text');
+          return {
+            translations: texts.map((t) => ({
+              text: `[MT] ${t}`,
+              detected_source_language: 'EN',
+              billed_characters: t.length,
+            })),
+          };
+        })
+      );
   }
 
   it('refuses the locale instead of writing a source-derived file over it', async () => {
@@ -126,16 +130,19 @@ describeIfNotRoot('target file that becomes unreadable mid-run', () => {
     nock(DEEPL_FREE_API_URL)
       .persist()
       .post('/v2/translate')
-      .reply(200, (_uri, body) => {
-        const texts = new URLSearchParams(body as string).getAll('text');
-        return {
-          translations: texts.map((t) => ({
-            text: `[MT] ${t}`,
-            detected_source_language: 'EN',
-            billed_characters: t.length,
-          })),
-        };
-      });
+      .reply(
+        200,
+        withRequestBody((_uri, body) => {
+          const texts = new URLSearchParams(body as string).getAll('text');
+          return {
+            translations: texts.map((t) => ({
+              text: `[MT] ${t}`,
+              detected_source_language: 'EN',
+              billed_characters: t.length,
+            })),
+          };
+        })
+      );
 
     // Give the run something to do: b is missing from the target.
     fs.writeFileSync(

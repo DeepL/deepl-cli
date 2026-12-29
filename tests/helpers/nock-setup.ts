@@ -101,3 +101,22 @@ export function mockWriteResponse(
 ): nock.Scope {
   return scope.post('/v2/write/rephrase').reply(statusCode, { improvements });
 }
+
+/**
+ * Adapts a reply callback written against nock's `(uri, body)` arguments to
+ * nock 15, which passes a single Fetch `Request` instead (and would treat a
+ * two-parameter callback as error-first callback style). `uri` is the path
+ * with query string; `body` is parsed when the request is JSON, as before.
+ */
+export function withRequestBody<T>(
+  fn: (uri: string, body: nock.Body) => T | Promise<T>
+): (request: Request) => Promise<T> {
+  return async (request) => {
+    const url = new URL(request.url);
+    const text = await request.text();
+    const isJson = /json/i.test(request.headers.get('content-type') ?? '');
+    const body: nock.Body =
+      text && isJson ? (JSON.parse(text) as nock.Body) : text;
+    return fn(`${url.pathname}${url.search}`, body);
+  };
+}

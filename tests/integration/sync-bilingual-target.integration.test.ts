@@ -22,6 +22,7 @@ import * as os from 'os';
 jest.unmock('fast-glob');
 
 import nock from 'nock';
+import { withRequestBody } from '../helpers/nock-setup';
 
 import { createTmsClient } from '../../src/sync/tms-client';
 import { pushTranslations, pullTranslations } from '../../src/sync/sync-tms';
@@ -98,12 +99,15 @@ describe('sync paths that read a bilingual target file', () => {
       const sent: Record<string, string> = {};
       nock(TMS_BASE)
         .put(new RegExp(`/api/projects/${TMS_PROJECT}/keys/.+`))
-        .reply(200, function reply(uri: string, body: unknown) {
-          sent[decodeURIComponent(uri.split('/keys/')[1]!)] = (
-            body as { value: string }
-          ).value;
-          return {};
-        });
+        .reply(
+          200,
+          withRequestBody(function reply(uri: string, body: unknown) {
+            sent[decodeURIComponent(uri.split('/keys/')[1]!)] = (
+              body as { value: string }
+            ).value;
+            return {};
+          })
+        );
 
       const result = await pushTranslations(config, client, harness.registry);
 
@@ -139,12 +143,15 @@ describe('sync paths that read a bilingual target file', () => {
       const sent: Record<string, string> = {};
       nock(TMS_BASE)
         .put(new RegExp(`/api/projects/${TMS_PROJECT}/keys/.+`))
-        .reply(200, function reply(uri: string, body: unknown) {
-          sent[decodeURIComponent(uri.split('/keys/')[1]!)] = (
-            body as { value: string }
-          ).value;
-          return {};
-        });
+        .reply(
+          200,
+          withRequestBody(function reply(uri: string, body: unknown) {
+            sent[decodeURIComponent(uri.split('/keys/')[1]!)] = (
+              body as { value: string }
+            ).value;
+            return {};
+          })
+        );
 
       const result = await pushTranslations(config, client, harness.registry);
 
@@ -176,12 +183,15 @@ describe('sync paths that read a bilingual target file', () => {
       nock(TMS_BASE)
         .put(new RegExp(`/api/projects/${TMS_PROJECT}/keys/.+`))
         .times(2)
-        .reply(200, function reply(uri: string, body: unknown) {
-          sent[decodeURIComponent(uri.split('/keys/')[1]!)] = (
-            body as { value: string }
-          ).value;
-          return {};
-        });
+        .reply(
+          200,
+          withRequestBody(function reply(uri: string, body: unknown) {
+            sent[decodeURIComponent(uri.split('/keys/')[1]!)] = (
+              body as { value: string }
+            ).value;
+            return {};
+          })
+        );
 
       const result = await pushTranslations(config, client, harness.registry);
 
@@ -222,12 +232,15 @@ describe('sync paths that read a bilingual target file', () => {
       nock(TMS_BASE)
         .put(new RegExp(`/api/projects/${TMS_PROJECT}/keys/.+`))
         .times(2)
-        .reply(200, function reply(uri: string, body: unknown) {
-          sent[decodeURIComponent(uri.split('/keys/')[1]!)] = (
-            body as { value: string }
-          ).value;
-          return {};
-        });
+        .reply(
+          200,
+          withRequestBody(function reply(uri: string, body: unknown) {
+            sent[decodeURIComponent(uri.split('/keys/')[1]!)] = (
+              body as { value: string }
+            ).value;
+            return {};
+          })
+        );
 
       const result = await pushTranslations(config, client, harness.registry);
 
@@ -266,12 +279,15 @@ describe('sync paths that read a bilingual target file', () => {
       const sent: Record<string, string> = {};
       nock(TMS_BASE)
         .put(new RegExp(`/api/projects/${TMS_PROJECT}/keys/.+`))
-        .reply(200, function reply(uri: string, body: unknown) {
-          sent[decodeURIComponent(uri.split('/keys/')[1]!)] = (
-            body as { value: string }
-          ).value;
-          return {};
-        });
+        .reply(
+          200,
+          withRequestBody(function reply(uri: string, body: unknown) {
+            sent[decodeURIComponent(uri.split('/keys/')[1]!)] = (
+              body as { value: string }
+            ).value;
+            return {};
+          })
+        );
 
       const result = await pushTranslations(config, client, harness.registry);
 
@@ -387,16 +403,19 @@ describe('sync paths that read a bilingual target file', () => {
       nock(DEEPL_FREE_API_URL)
         .post('/v2/translate')
         .times(4)
-        .reply(200, (_uri, body) => {
-          const parsed = new URLSearchParams(body as string);
-          return {
-            translations: parsed.getAll('text').map((t) => ({
-              text: `[es]${t}`,
-              detected_source_language: 'EN',
-              billed_characters: t.length,
-            })),
-          };
-        });
+        .reply(
+          200,
+          withRequestBody((_uri, body) => {
+            const parsed = new URLSearchParams(body as string);
+            return {
+              translations: parsed.getAll('text').map((t) => ({
+                text: `[es]${t}`,
+                detected_source_language: 'EN',
+                billed_characters: t.length,
+              })),
+            };
+          })
+        );
       await harness.syncService.sync(await loadSyncConfig(tmpDir));
       const target = path.join(tmpDir, 'locales/es/app.po');
       fs.writeFileSync(
@@ -452,16 +471,19 @@ describe('sync paths that read a bilingual target file', () => {
       nock(DEEPL_FREE_API_URL)
         .post('/v2/translate')
         .times(2)
-        .reply(200, (_uri, body) => {
-          const parsed = new URLSearchParams(body as string);
-          return {
-            translations: parsed.getAll('text').map((t) => ({
-              text: `[es]${t}`,
-              detected_source_language: 'EN',
-              billed_characters: t.length,
-            })),
-          };
-        });
+        .reply(
+          200,
+          withRequestBody((_uri, body) => {
+            const parsed = new URLSearchParams(body as string);
+            return {
+              translations: parsed.getAll('text').map((t) => ({
+                text: `[es]${t}`,
+                detected_source_language: 'EN',
+                billed_characters: t.length,
+              })),
+            };
+          })
+        );
 
       await harness.syncService.sync(await loadSyncConfig(tmpDir));
 
@@ -494,16 +516,19 @@ describe('sync paths that read a bilingual target file', () => {
       nock(DEEPL_FREE_API_URL)
         .post('/v2/translate')
         .times(4)
-        .reply(200, (_uri, body) => {
-          const parsed = new URLSearchParams(body as string);
-          return {
-            translations: parsed.getAll('text').map((t) => ({
-              text: `[es]${t}`,
-              detected_source_language: 'EN',
-              billed_characters: t.length,
-            })),
-          };
-        });
+        .reply(
+          200,
+          withRequestBody((_uri, body) => {
+            const parsed = new URLSearchParams(body as string);
+            return {
+              translations: parsed.getAll('text').map((t) => ({
+                text: `[es]${t}`,
+                detected_source_language: 'EN',
+                billed_characters: t.length,
+              })),
+            };
+          })
+        );
       await harness.syncService.sync(await loadSyncConfig(tmpDir));
 
       const status = await computeSyncStatus(
@@ -540,16 +565,19 @@ describe('sync paths that read a bilingual target file', () => {
       nock(DEEPL_FREE_API_URL)
         .post('/v2/translate')
         .times(times)
-        .reply(200, (_uri, body) => {
-          const parsed = new URLSearchParams(body as string);
-          return {
-            translations: parsed.getAll('text').map((t) => ({
-              text: `[es]${t}`,
-              detected_source_language: 'EN',
-              billed_characters: t.length,
-            })),
-          };
-        });
+        .reply(
+          200,
+          withRequestBody((_uri, body) => {
+            const parsed = new URLSearchParams(body as string);
+            return {
+              translations: parsed.getAll('text').map((t) => ({
+                text: `[es]${t}`,
+                detected_source_language: 'EN',
+                billed_characters: t.length,
+              })),
+            };
+          })
+        );
     }
 
     /** A synced project, then one unit marked needs-review with the source unchanged. */
@@ -600,10 +628,13 @@ describe('sync paths that read a bilingual target file', () => {
       nock(TMS_BASE)
         .put(new RegExp(`/api/projects/${TMS_PROJECT}/keys/.+`))
         .times(2)
-        .reply(200, function reply(uri: string) {
-          sent.push(decodeURIComponent(uri.split('/keys/')[1]!));
-          return {};
-        });
+        .reply(
+          200,
+          withRequestBody(function reply(uri: string) {
+            sent.push(decodeURIComponent(uri.split('/keys/')[1]!));
+            return {};
+          })
+        );
 
       const result = await pushTranslations(config, client, harness.registry);
 

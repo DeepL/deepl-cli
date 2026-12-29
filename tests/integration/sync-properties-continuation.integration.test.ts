@@ -16,6 +16,7 @@ import * as os from 'os';
 jest.unmock('fast-glob');
 
 import nock from 'nock';
+import { withRequestBody } from '../helpers/nock-setup';
 
 import { createTmsClient } from '../../src/sync/tms-client';
 import { pushTranslations } from '../../src/sync/sync-tms';
@@ -82,11 +83,14 @@ describe('sync push with a .properties value ending in a backslash', () => {
     nock(TMS_BASE)
       .put(new RegExp(`/api/projects/${TMS_PROJECT}/keys/.+`))
       .times(3)
-      .reply(200, function reply(uri: string, body: unknown) {
-        const key = decodeURIComponent(uri.split('/keys/')[1]!);
-        sent[key] = (body as { value: string }).value;
-        return {};
-      });
+      .reply(
+        200,
+        withRequestBody(function reply(uri: string, body: unknown) {
+          const key = decodeURIComponent(uri.split('/keys/')[1]!);
+          sent[key] = (body as { value: string }).value;
+          return {};
+        })
+      );
 
     const result = await pushTranslations(config, client, harness.registry);
 

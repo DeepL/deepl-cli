@@ -16,6 +16,7 @@ import * as os from 'os';
 jest.unmock('fast-glob');
 
 import nock from 'nock';
+import { withRequestBody } from '../helpers/nock-setup';
 
 import { loadSyncConfig } from '../../src/sync/sync-config';
 import { validateTranslations } from '../../src/sync/sync-validate';
@@ -81,16 +82,19 @@ describe('sync over a target file that cannot be read', () => {
     return nock(DEEPL_FREE_API_URL)
       .post('/v2/translate')
       .times(times)
-      .reply(200, (_uri, body) => {
-        const parsed = new URLSearchParams(body as string);
-        return {
-          translations: parsed.getAll('text').map((t) => ({
-            text: `[es]${t}`,
-            detected_source_language: 'EN',
-            billed_characters: t.length,
-          })),
-        };
-      });
+      .reply(
+        200,
+        withRequestBody((_uri, body) => {
+          const parsed = new URLSearchParams(body as string);
+          return {
+            translations: parsed.getAll('text').map((t) => ({
+              text: `[es]${t}`,
+              detected_source_language: 'EN',
+              billed_characters: t.length,
+            })),
+          };
+        })
+      );
   }
 
   /** A healthy project, then the target replaced by one the parser refuses. */

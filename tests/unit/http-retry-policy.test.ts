@@ -103,7 +103,7 @@ describe('HttpClient retry policy', () => {
       const scope = nock(BASE_URL)
         .post('/v2/translate')
         .times(4)
-        .delayConnection(2000)
+        .delay(2000)
         .reply(200, { translations: [{ text: 'Hola' }] });
       const requests = countRequests(scope);
 
@@ -118,7 +118,7 @@ describe('HttpClient retry policy', () => {
       nock(BASE_URL)
         .post('/v2/translate')
         .times(4)
-        .delayConnection(2000)
+        .delay(2000)
         .reply(200, { translations: [{ text: 'Hola' }] });
 
       const error = await makeClient()
@@ -133,7 +133,7 @@ describe('HttpClient retry policy', () => {
       const scope = nock(BASE_URL)
         .get('/v2/usage')
         .times(4)
-        .delayConnection(2000)
+        .delay(2000)
         .reply(200, {});
       const requests = countRequests(scope);
 
@@ -146,7 +146,7 @@ describe('HttpClient retry policy', () => {
       const scope = nock(BASE_URL)
         .put('/v3/glossaries/g-1')
         .times(4)
-        .delayConnection(2000)
+        .delay(2000)
         .reply(200, {});
       const requests = countRequests(scope);
 
@@ -263,7 +263,7 @@ describe('HttpClient retry policy', () => {
       const scope = nock(BASE_URL)
         .get('/v2/usage')
         .times(6)
-        .delayConnection(2000)
+        .delay(2000)
         .reply(200, {});
       const requests = countRequests(scope);
 
@@ -286,7 +286,7 @@ describe('HttpClient retry policy', () => {
       const scope = nock(BASE_URL)
         .get('/v2/usage')
         .times(6)
-        .delayConnection(2000)
+        .delay(2000)
         .reply(200, {});
       const requests = countRequests(scope);
 

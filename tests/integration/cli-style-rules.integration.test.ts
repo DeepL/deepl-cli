@@ -6,6 +6,7 @@
  */
 
 import nock from 'nock';
+import { withRequestBody } from '../helpers/nock-setup';
 import { DeepLClient } from '../../src/api/deepl-client.js';
 import { StyleRulesService } from '../../src/services/style-rules.js';
 import { StyleRulesCommand } from '../../src/cli/commands/style-rules.js';
@@ -357,10 +358,12 @@ describe('Style Rules API Integration', () => {
       let receivedBody: any = undefined;
       const scope = nock(FREE_API_URL)
         .get('/v3/style_rules')
-        .reply(function (_uri: string, body: any) {
-          receivedBody = body;
-          return [200, { style_rules: [] }];
-        });
+        .reply(
+          withRequestBody(function (_uri: string, body: any) {
+            receivedBody = body;
+            return [200, { style_rules: [] }];
+          })
+        );
 
       await styleRulesCommand.list();
 

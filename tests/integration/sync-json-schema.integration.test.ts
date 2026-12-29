@@ -12,6 +12,7 @@ import * as os from 'os';
 jest.unmock('fast-glob');
 
 import nock from 'nock';
+import { withRequestBody } from '../helpers/nock-setup';
 
 import { loadSyncConfig } from '../../src/sync/sync-config';
 import { computeSyncStatus } from '../../src/sync/sync-status';
@@ -45,17 +46,20 @@ function replyCapturing(sent: string[]): nock.Scope {
   return nock(DEEPL_FREE_API_URL)
     .persist()
     .post('/v2/translate')
-    .reply(200, (_uri, body) => {
-      const texts = new URLSearchParams(body as string).getAll('text');
-      sent.push(...texts);
-      return {
-        translations: texts.map((t) => ({
-          text: `EN(${t})`,
-          detected_source_language: 'DE',
-          billed_characters: t.length,
-        })),
-      };
-    });
+    .reply(
+      200,
+      withRequestBody((_uri, body) => {
+        const texts = new URLSearchParams(body as string).getAll('text');
+        sent.push(...texts);
+        return {
+          translations: texts.map((t) => ({
+            text: `EN(${t})`,
+            detected_source_language: 'DE',
+            billed_characters: t.length,
+          })),
+        };
+      })
+    );
 }
 
 describe('sync of a JSON file with a top-level $schema', () => {
@@ -162,10 +166,13 @@ describe('sync of a JSON file with a top-level $schema', () => {
     nock(TMS_BASE)
       .persist()
       .put(new RegExp(`/api/projects/${TMS_PROJECT}/keys/.+`))
-      .reply(200, (uri: string) => {
-        pushed.push(decodeURIComponent(uri.split('/keys/')[1]!));
-        return {};
-      });
+      .reply(
+        200,
+        withRequestBody((uri: string) => {
+          pushed.push(decodeURIComponent(uri.split('/keys/')[1]!));
+          return {};
+        })
+      );
 
     const result = await pushTranslations(config, client, harness.registry);
 

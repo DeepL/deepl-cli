@@ -9,6 +9,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import nock from 'nock';
+import { withRequestBody } from '../helpers/nock-setup';
 import { SyncService } from '../../src/sync/sync-service';
 import { TranslationService } from '../../src/services/translation';
 import { GlossaryService } from '../../src/services/glossary';
@@ -132,7 +133,10 @@ describe('sync interruption and crash recovery', () => {
   it('restores an overwritten target on SIGINT instead of deleting its backup', async () => {
     nock(DEEPL_FREE_API_URL)
       .post('/v2/translate')
-      .reply(200, (_uri, body) => replyWithMachineTranslations(body));
+      .reply(
+        200,
+        withRequestBody((_uri, body) => replyWithMachineTranslations(body))
+      );
     // The second locale is held until the assertions are done, so the run is
     // still in flight when the signal arrives — the only moment at which the
     // handler matters.
@@ -142,10 +146,13 @@ describe('sync interruption and crash recovery', () => {
     });
     nock(DEEPL_FREE_API_URL)
       .post('/v2/translate')
-      .reply(200, async (_uri, body) => {
-        await secondLocale;
-        return replyWithMachineTranslations(body);
-      });
+      .reply(
+        200,
+        withRequestBody(async (_uri, body) => {
+          await secondLocale;
+          return replyWithMachineTranslations(body);
+        })
+      );
 
     const config = await loadSyncConfig(tmpDir);
     // In production the process exits on the signal; here the run is left to
@@ -175,7 +182,10 @@ describe('sync interruption and crash recovery', () => {
     nock(DEEPL_FREE_API_URL)
       .post('/v2/translate')
       .times(2)
-      .reply(200, (_uri, body) => replyWithMachineTranslations(body));
+      .reply(
+        200,
+        withRequestBody((_uri, body) => replyWithMachineTranslations(body))
+      );
 
     const config = await loadSyncConfig(tmpDir);
     const result = await syncService.sync(config);
@@ -190,7 +200,10 @@ describe('sync interruption and crash recovery', () => {
     nock(DEEPL_FREE_API_URL)
       .post('/v2/translate')
       .times(2)
-      .reply(200, (_uri, body) => replyWithMachineTranslations(body));
+      .reply(
+        200,
+        withRequestBody((_uri, body) => replyWithMachineTranslations(body))
+      );
 
     const config = await loadSyncConfig(tmpDir);
     const result = await syncService.sync(config);

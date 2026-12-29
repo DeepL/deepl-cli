@@ -109,8 +109,9 @@ describe('sync without an API key', () => {
     savedKey = process.env['DEEPL_API_KEY'];
     delete process.env['DEEPL_API_KEY'];
     requests = [];
-    nock.emitter.on('no match', (req: { path?: string }) => {
-      requests.push(String(req.path));
+    nock.emitter.on('no match', (req: Request) => {
+      const url = new URL(req.url);
+      requests.push(`${url.pathname}${url.search}`);
     });
     warnings = [];
     warnSpy = jest

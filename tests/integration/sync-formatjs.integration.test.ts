@@ -13,6 +13,7 @@ import * as os from 'os';
 jest.unmock('fast-glob');
 
 import nock from 'nock';
+import { withRequestBody } from '../helpers/nock-setup';
 
 import { loadSyncConfig } from '../../src/sync/sync-config';
 import { LOCK_FILE_NAME } from '../../src/sync/types';
@@ -66,18 +67,21 @@ describe('sync formatjs bucket', () => {
     return nock(DEEPL_FREE_API_URL)
       .post('/v2/translate')
       .times(20)
-      .reply(200, (_uri, body) => {
-        const params = new URLSearchParams(String(body));
-        const texts = params.getAll('text');
-        requests.push({ texts, context: params.get('context') });
-        return {
-          translations: texts.map((text) => ({
-            text: `DE:${text}`,
-            detected_source_language: 'EN',
-            billed_characters: text.length,
-          })),
-        };
-      });
+      .reply(
+        200,
+        withRequestBody((_uri, body) => {
+          const params = new URLSearchParams(String(body));
+          const texts = params.getAll('text');
+          requests.push({ texts, context: params.get('context') });
+          return {
+            translations: texts.map((text) => ({
+              text: `DE:${text}`,
+              detected_source_language: 'EN',
+              billed_characters: text.length,
+            })),
+          };
+        })
+      );
   }
 
   function readTarget(): Record<string, Record<string, unknown>> {

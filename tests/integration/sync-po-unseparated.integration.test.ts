@@ -17,6 +17,7 @@ import * as os from 'os';
 jest.unmock('fast-glob');
 
 import nock from 'nock';
+import { withRequestBody } from '../helpers/nock-setup';
 import * as querystring from 'querystring';
 
 import { loadSyncConfig } from '../../src/sync/sync-config';
@@ -55,13 +56,16 @@ function replyWithMarkedTexts(): nock.Scope {
   return nock(DEEPL_FREE_API_URL)
     .post('/v2/translate')
     .times(4)
-    .reply(200, (_uri, body) => ({
-      translations: textsOf(body).map((t) => ({
-        text: `[es]${t}`,
-        detected_source_language: 'EN',
-        billed_characters: t.length,
-      })),
-    }));
+    .reply(
+      200,
+      withRequestBody((_uri, body) => ({
+        translations: textsOf(body).map((t) => ({
+          text: `[es]${t}`,
+          detected_source_language: 'EN',
+          billed_characters: t.length,
+        })),
+      }))
+    );
 }
 
 describe('sync over a PO catalog with no blank-line separators', () => {

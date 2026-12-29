@@ -17,6 +17,7 @@ import * as os from 'os';
 jest.unmock('fast-glob');
 
 import nock from 'nock';
+import { withRequestBody } from '../helpers/nock-setup';
 
 import { loadSyncConfig } from '../../src/sync/sync-config';
 import {
@@ -32,16 +33,19 @@ function replyEchoing(): nock.Scope {
   return nock(DEEPL_FREE_API_URL)
     .persist()
     .post('/v2/translate')
-    .reply(200, (_uri, body) => {
-      const texts = new URLSearchParams(body as string).getAll('text');
-      return {
-        translations: texts.map((t) => ({
-          text: `[MT] ${t}`,
-          detected_source_language: 'EN',
-          billed_characters: t.length,
-        })),
-      };
-    });
+    .reply(
+      200,
+      withRequestBody((_uri, body) => {
+        const texts = new URLSearchParams(body as string).getAll('text');
+        return {
+          translations: texts.map((t) => ({
+            text: `[MT] ${t}`,
+            detected_source_language: 'EN',
+            billed_characters: t.length,
+          })),
+        };
+      })
+    );
 }
 
 describe('a key present only in the target file', () => {

@@ -20,8 +20,9 @@ describe('config get --resolved-endpoint integration', () => {
   const originalEnvKey = process.env['DEEPL_API_KEY'];
   const clients: DeepLClient[] = [];
   let unmatched: string[];
-  const onNoMatch = (req: { hostname?: string; path?: string }) => {
-    unmatched.push(`${req.hostname ?? ''}${req.path ?? ''}`);
+  const onNoMatch = (req: Request) => {
+    const url = new URL(req.url);
+    unmatched.push(`${url.hostname}${url.pathname}${url.search}`);
   };
 
   beforeEach(() => {

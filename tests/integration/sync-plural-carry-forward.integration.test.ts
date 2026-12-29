@@ -18,6 +18,7 @@ import * as os from 'os';
 jest.unmock('fast-glob');
 
 import nock from 'nock';
+import { withRequestBody } from '../helpers/nock-setup';
 
 import { loadSyncConfig } from '../../src/sync/sync-config';
 import { pullTranslations } from '../../src/sync/sync-tms';
@@ -77,17 +78,20 @@ function replyEchoing(sent: string[]): nock.Scope {
   return nock(DEEPL_FREE_API_URL)
     .persist()
     .post('/v2/translate')
-    .reply(200, (_uri, body) => {
-      const texts = new URLSearchParams(body as string).getAll('text');
-      sent.push(...texts);
-      return {
-        translations: texts.map((t) => ({
-          text: `[ES] ${t}`,
-          detected_source_language: 'EN',
-          billed_characters: t.length,
-        })),
-      };
-    });
+    .reply(
+      200,
+      withRequestBody((_uri, body) => {
+        const texts = new URLSearchParams(body as string).getAll('text');
+        sent.push(...texts);
+        return {
+          translations: texts.map((t) => ({
+            text: `[ES] ${t}`,
+            detected_source_language: 'EN',
+            billed_characters: t.length,
+          })),
+        };
+      })
+    );
 }
 
 describe('sync with a plural entry carried forward', () => {
@@ -225,16 +229,19 @@ describe('sync with a plural entry carried forward', () => {
       nock(DEEPL_FREE_API_URL)
         .persist()
         .post('/v2/translate')
-        .reply(200, (_uri, body) => {
-          const texts = new URLSearchParams(body as string).getAll('text');
-          return {
-            translations: texts.map((t) => ({
-              text: `[ES] ${t.replace(/__VAR_\d+__/g, '').trim()}`,
-              detected_source_language: 'EN',
-              billed_characters: t.length,
-            })),
-          };
-        });
+        .reply(
+          200,
+          withRequestBody((_uri, body) => {
+            const texts = new URLSearchParams(body as string).getAll('text');
+            return {
+              translations: texts.map((t) => ({
+                text: `[ES] ${t.replace(/__VAR_\d+__/g, '').trim()}`,
+                detected_source_language: 'EN',
+                billed_characters: t.length,
+              })),
+            };
+          })
+        );
       const second = await harness.syncService.sync(
         await loadSyncConfig(tmpDir)
       );
