@@ -89,7 +89,7 @@
     "fast-glob": "^3.3.3",
     "form-data": "^4.0.4",
     "minimatch": "^11.0.8",
-    "ora": "^9.4.1",
+    "ora": "^10.0.0",
     "p-limit": "^7.3.1",
     "php-parser": "3.7.0",
     "smol-toml": "^1.7.1",
