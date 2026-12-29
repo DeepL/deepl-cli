@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.1.3](https://github.com/DeepL/deepl-cli/compare/v2.1.2...v2.1.3) (2026-12-29)
+
+### Fixed
+
+* **deps:** update dependency diff to v10 ([673a89f](https://github.com/DeepL/deepl-cli/commit/673a89f3f1da73418b7a8ac6392f05a50282c9c8))
+
 ## [2.1.2](https://github.com/DeepL/deepl-cli/compare/v2.1.1...v2.1.2) (2026-12-29)
 
 ### Fixed
