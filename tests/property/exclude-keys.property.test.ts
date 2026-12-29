@@ -4,7 +4,7 @@
  * — leaves every excluded path holding exactly its source value, and every
  * other path holding its translation.
  */
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { JsonFormatParser } from '../../src/formats/json';
 import { partitionEntries } from '../../src/sync/sync-bucket-walker';
 import {
@@ -38,7 +38,7 @@ function leafPaths(tree: Tree, prefix = ''): string[] {
 
 describe('exclude_keys property', () => {
   it('should round-trip excluded paths unchanged through a sync write', () => {
-    fc.assert(
+    return fc.assert(
       fc.property(
         treeArb,
         fc.array(fc.nat(), { maxLength: 4 }),

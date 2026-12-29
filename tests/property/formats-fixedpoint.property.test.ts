@@ -11,7 +11,7 @@
  *   L2  content idempotence: reconstruct(out, t) === out
  *   L4  source preservation: extract(out).values === extract(skeleton).values
  */
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { createDefaultRegistrySync } from '../../src/formats/index';
 import type { FormatParser, TranslatedEntry } from '../../src/formats/format';
 import { fcParams, translationsArb } from './arbitraries';
@@ -224,7 +224,7 @@ describe('format parser round-trip properties', () => {
 
       if (fmt.symmetric) {
         it('L1+L2+L3: generated translations survive reconstruct/extract and reach a fixed point', () => {
-          fc.assert(
+          return fc.assert(
             fc.property(translationsArb(baseEntries.length), (translations) => {
               const entries: TranslatedEntry[] = baseEntries.map((e, i) => ({
                 ...e,
@@ -265,7 +265,7 @@ describe('format parser round-trip properties', () => {
       } else {
         it('L2+L4: reconstruct is idempotent and never mutates source values', () => {
           const sourceValues = valueMap(parser, fmt.skeleton, fmt.sourceLocale);
-          fc.assert(
+          return fc.assert(
             fc.property(translationsArb(baseEntries.length), (translations) => {
               const entries: TranslatedEntry[] = baseEntries.map((e, i) => ({
                 ...e,

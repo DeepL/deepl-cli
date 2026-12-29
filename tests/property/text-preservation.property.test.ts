@@ -9,7 +9,7 @@
  * restorePlaceholders cannot distinguish a literal token in the input from
  * one the preserver inserted, so such texts are rewritten on restore.
  */
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import {
   preserveCodeBlocks,
   preserveVariables,
@@ -60,7 +60,7 @@ function roundTrip(text: string): string {
 
 describe('text preservation properties', () => {
   it('preserve → identity-translate → restore is the identity', () => {
-    fc.assert(
+    return fc.assert(
       fc.property(textArb, (text) => {
         expect(roundTrip(text)).toBe(text);
       }),
@@ -69,7 +69,7 @@ describe('text preservation properties', () => {
   });
 
   it('processed text contains no un-preserved simple variables', () => {
-    fc.assert(
+    return fc.assert(
       fc.property(textArb, (text) => {
         const map = new Map<string, string>();
         const processed = preserveVariables(preserveCodeBlocks(text, map), map);

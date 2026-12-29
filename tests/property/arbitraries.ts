@@ -9,7 +9,7 @@
  * XML 1.0 and questionable input for every format, so they would only add
  * invalid-input noise to the run.
  */
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 
 export const NASTY_STRINGS: readonly string[] = [
   'Hello 😀 world', // astral / surrogate pair

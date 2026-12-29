@@ -12,7 +12,7 @@
  *   P4  writebackPlurals writes each result to its slot's plural form and
  *       leaves slots without a result untouched
  */
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import {
   expandPlurals,
   detectIcu,
@@ -70,7 +70,7 @@ function baseTexts(diffs: SyncDiff[]): string[] {
 
 describe('sync message-preprocess pipeline positions', () => {
   it('P1+P2: expandPlurals appends plural values without disturbing the prefix', () => {
-    fc.assert(
+    return fc.assert(
       fc.property(diffsArb, (diffs) => {
         const texts = baseTexts(diffs);
         const { extendedTexts, pluralSlots } = expandPlurals(texts, diffs);
@@ -110,7 +110,7 @@ describe('sync message-preprocess pipeline positions', () => {
 
   it('P3: detectIcu preserves length and blanks exactly the ICU positions', () => {
     const icuText = 'You have {count, plural, one {# item} other {# items}}.';
-    fc.assert(
+    return fc.assert(
       fc.property(
         fc.array(fc.oneof(valueArb, fc.constant(icuText)), { maxLength: 15 }),
         (texts) => {
@@ -133,10 +133,10 @@ describe('sync message-preprocess pipeline positions', () => {
   });
 
   it('P4: writebackPlurals writes each available result to its slot and skips the rest', () => {
-    fc.assert(
+    return fc.assert(
       fc.property(
         diffsArb,
-        fc.infiniteStream(fc.boolean()),
+        fc.iterator(fc.boolean(), { minLength: Number.POSITIVE_INFINITY }),
         (diffs, haveResult) => {
           const texts = baseTexts(diffs);
           const { extendedTexts, pluralSlots } = expandPlurals(texts, diffs);

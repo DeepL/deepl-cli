@@ -10,7 +10,7 @@
  *       duplicates included (index mapping)
  *   B4  the number of client calls is ceil(unique / TRANSLATE_BATCH_SIZE)
  */
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import {
   TranslationService,
   TRANSLATE_BATCH_SIZE,

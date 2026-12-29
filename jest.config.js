@@ -83,7 +83,7 @@ export default {
 
   // Transform ESM packages
   transformIgnorePatterns: [
-    'node_modules/(?!(p-limit|yocto-queue|fast-glob|chalk|chokidar|readdirp|commander)/)',
+    'node_modules/(?!(p-limit|yocto-queue|fast-glob|chalk|chokidar|readdirp|commander|fast-check)/)',
   ],
 
   // Setup files

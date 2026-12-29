@@ -8,7 +8,7 @@
  *   I3  the canonicalized form is a fixed point of another identity cycle
  *   I4  reassemble throws on a wrong translation count
  */
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { parseIcu } from '../../src/utils/icu-preservation';
 import { fcParams } from './arbitraries';
 
@@ -106,7 +106,7 @@ const nonIcuArb = fc
 
 describe('ICU preservation properties', () => {
   it('I1: non-ICU strings pass through reassemble byte-identical', () => {
-    fc.assert(
+    return fc.assert(
       fc.property(nonIcuArb, (text) => {
         const r = parseIcu(text);
         expect(r.isIcu).toBe(false);
@@ -117,7 +117,7 @@ describe('ICU preservation properties', () => {
   });
 
   it('I2+I3: identity reassembly preserves segment texts and reaches a fixed point', () => {
-    fc.assert(
+    return fc.assert(
       fc.property(icuMessageArb, (message) => {
         const r1 = parseIcu(message);
         expect(r1.isIcu).toBe(true);
@@ -138,7 +138,7 @@ describe('ICU preservation properties', () => {
   });
 
   it('I4: reassemble throws on wrong translation count', () => {
-    fc.assert(
+    return fc.assert(
       fc.property(icuMessageArb, (message) => {
         const r = parseIcu(message);
         expect(r.isIcu).toBe(true);

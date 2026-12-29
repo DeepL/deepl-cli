@@ -11,7 +11,7 @@
  *       placeholders error
  *   V4  a placeholder added to the translation is always flagged
  */
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { validateTranslation } from '../../src/sync/translation-validator';
 import { fcParams, translationArb } from './arbitraries';
 
@@ -47,7 +47,7 @@ const sourceWithPlaceholdersArb = fc
 
 describe('translation validator properties', () => {
   it('V1: never throws on arbitrary input pairs', () => {
-    fc.assert(
+    return fc.assert(
       fc.property(translationArb, translationArb, (source, translation) => {
         expect(() =>
           validateTranslation('k', source, translation)
@@ -58,7 +58,7 @@ describe('translation validator properties', () => {
   });
 
   it('V2: identity is never a structural error', () => {
-    fc.assert(
+    return fc.assert(
       fc.property(translationArb, (text) => {
         const result = validateTranslation('k', text, text);
         expect(result.severity).not.toBe('error');
@@ -68,7 +68,7 @@ describe('translation validator properties', () => {
   });
 
   it('V3: a dropped placeholder is always an error', () => {
-    fc.assert(
+    return fc.assert(
       fc.property(
         sourceWithPlaceholdersArb,
         fc.nat(),
@@ -91,7 +91,7 @@ describe('translation validator properties', () => {
   });
 
   it('V4: an added placeholder is always flagged', () => {
-    fc.assert(
+    return fc.assert(
       fc.property(
         sourceWithPlaceholdersArb,
         fc.constantFrom(...PLACEHOLDERS),
