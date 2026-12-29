@@ -352,9 +352,7 @@ describe('HooksCommand', () => {
       });
       const command = new HooksCommand('/path/to/.git');
 
-      expect(() => command.showPath('pre-commit' as any)).toThrow(
-        'Invalid hook type'
-      );
+      expect(() => command.showPath('pre-commit')).toThrow('Invalid hook type');
     });
   });
 

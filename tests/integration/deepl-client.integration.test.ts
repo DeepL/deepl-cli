@@ -977,7 +977,7 @@ describe('DeepLClient Integration', () => {
       await expect(
         client.uploadDocument(fileBuffer, {
           targetLang: 'es',
-          filename: undefined as any,
+          filename: undefined,
         })
       ).rejects.toThrow('filename is required');
     });

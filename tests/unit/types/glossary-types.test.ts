@@ -294,7 +294,7 @@ describe('Glossary Type Helpers', () => {
         creation_time: '2025-10-13T10:00:00Z',
       };
 
-      expect(() => getTargetLang(glossary, 'de' as any)).toThrow(
+      expect(() => getTargetLang(glossary, 'de')).toThrow(
         'Target language "de" not found in glossary'
       );
     });
